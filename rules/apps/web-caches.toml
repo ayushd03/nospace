@@ -1,0 +1,25 @@
+id = "web-caches"
+name = "App web caches"
+category = "app"
+
+# Apps built on Chromium (Notion, Figma, Postman, Teams, Claude and many more)
+# keep the same disposable caches as a browser, inside their own folder.
+
+[[targets]]
+id = "cache"
+name = "Page, code and graphics caches"
+safety = "safe"
+impact = "The app loads a little slower once while it rebuilds them. Logins and data are kept."
+paths.macos = [
+  "~/Library/Application Support/*/Cache",
+  "~/Library/Application Support/*/Code Cache",
+  "~/Library/Application Support/*/GPUCache",
+  "~/Library/Application Support/*/DawnCache",
+  "~/Library/Application Support/*/DawnGraphiteCache",
+  "~/Library/Application Support/*/DawnWebGPUCache",
+  "~/Library/Application Support/*/Partitions/*/Cache",
+  "~/Library/Application Support/*/Partitions/*/Code Cache",
+  "~/Library/Application Support/*/Partitions/*/GPUCache",
+]
+paths.linux = ["~/.config/*/Cache", "~/.config/*/Code Cache", "~/.config/*/GPUCache"]
+fallback = true

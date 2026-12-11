@@ -1,0 +1,10 @@
+id = "bun"
+name = "Bun"
+category = "package-manager"
+
+[[targets]]
+id = "cache"
+name = "Install cache"
+safety = "safe"
+impact = "Packages download again on the next install."
+paths.all = ["~/.bun/install/cache"]

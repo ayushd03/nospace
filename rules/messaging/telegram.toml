@@ -1,0 +1,14 @@
+id = "telegram"
+name = "Telegram"
+category = "messaging"
+
+[[targets]]
+id = "media"
+name = "Downloaded media"
+safety = "caution"
+impact = "Telegram downloads media from cloud chats again when you open them. Media from secret chats cannot be downloaded again."
+paths.macos = [
+  "~/Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram/stable/account-*/postbox/media",
+  "~/Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram/appstore/account-*/postbox/media",
+]
+needs_full_disk_access = true

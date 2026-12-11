@@ -1,0 +1,68 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 builds the macOS app and the command line tool
+# and attaches them to a draft release. Publish the draft to make it the
+# "latest" release that install.sh downloads.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    name: macOS app and CLI
+    runs-on: macos-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - run: npm ci
+        working-directory: apps/desktop
+      - name: Build the app for Apple silicon and Intel
+        run: npx tauri build --target universal-apple-darwin --bundles app,dmg
+        working-directory: apps/desktop
+      - name: Build the CLI for Apple silicon and Intel
+        run: |
+          cargo build --release -p nospace --target aarch64-apple-darwin
+          cargo build --release -p nospace --target x86_64-apple-darwin
+          lipo -create -output nospace \
+            target/aarch64-apple-darwin/release/nospace \
+            target/x86_64-apple-darwin/release/nospace
+      - name: Package
+        run: |
+          bundle=target/universal-apple-darwin/release/bundle
+          tar -czf nospace-macos-universal.tar.gz -C "$bundle/macos" nospace.app
+          cp "$bundle"/dmg/*.dmg nospace-macos-universal.dmg
+          tar -czf nospace-cli-macos-universal.tar.gz nospace
+      - name: Create the draft release
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --generate-notes \
+            nospace-macos-universal.tar.gz \
+            nospace-macos-universal.dmg \
+            nospace-cli-macos-universal.tar.gz
+
+  linux:
+    name: Linux CLI
+    needs: macos
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release -p nospace
+      - run: |
+          tar -czf nospace-cli-linux-x86_64.tar.gz -C target/release nospace
+          gh release upload "$GITHUB_REF_NAME" nospace-cli-linux-x86_64.tar.gz

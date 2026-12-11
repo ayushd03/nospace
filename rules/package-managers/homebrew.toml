@@ -1,0 +1,11 @@
+id = "homebrew"
+name = "Homebrew"
+category = "package-manager"
+
+[[targets]]
+id = "downloads"
+name = "Downloaded packages"
+safety = "safe"
+impact = "Installers download again if you reinstall a package. Installed software is not affected."
+paths.macos = ["~/Library/Caches/Homebrew"]
+paths.linux = ["~/.cache/Homebrew"]

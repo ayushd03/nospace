@@ -1,0 +1,11 @@
+id = "photos"
+name = "Photos"
+category = "media"
+
+[[targets]]
+id = "library"
+name = "Photos library"
+impact = "If you use iCloud Photos, turn on Optimize Mac Storage in Photos > Settings > iCloud. This Mac then keeps smaller copies and downloads originals when you open them."
+paths.macos = ["~/Pictures/Photos Library.photoslibrary"]
+needs_full_disk_access = true
+strategy = { kind = "report", action = "Open Storage", link = "x-apple.systempreferences:com.apple.settings.Storage" }

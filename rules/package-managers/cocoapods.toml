@@ -1,0 +1,10 @@
+id = "cocoapods"
+name = "CocoaPods"
+category = "package-manager"
+
+[[targets]]
+id = "cache"
+name = "Download cache"
+safety = "safe"
+impact = "Pods download again on the next `pod install`."
+paths.macos = ["~/Library/Caches/CocoaPods"]

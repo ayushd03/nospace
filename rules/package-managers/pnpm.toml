@@ -1,0 +1,21 @@
+id = "pnpm"
+name = "pnpm"
+category = "package-manager"
+
+[[targets]]
+id = "cache"
+name = "Metadata cache"
+safety = "safe"
+impact = "pnpm fetches package metadata again on the next install."
+paths.macos = ["~/Library/Caches/pnpm"]
+paths.linux = ["~/.cache/pnpm"]
+paths.windows = ["${LOCALAPPDATA}/pnpm-cache"]
+
+[[targets]]
+id = "store"
+name = "Package store"
+safety = "caution"
+impact = "Packages download again on the next install. Frees less than shown, because installed projects share these files through hard links."
+paths.macos = ["~/Library/pnpm/store"]
+paths.linux = ["~/.local/share/pnpm/store"]
+paths.windows = ["${LOCALAPPDATA}/pnpm/store"]

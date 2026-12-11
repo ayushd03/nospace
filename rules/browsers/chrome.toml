@@ -1,0 +1,12 @@
+id = "chrome"
+name = "Google Chrome"
+category = "browser"
+
+[[targets]]
+id = "cache"
+name = "Web cache"
+safety = "safe"
+impact = "Pages load slower once while Chrome rebuilds the cache. Logins, history and bookmarks are kept."
+paths.macos = ["~/Library/Caches/Google/Chrome"]
+paths.linux = ["~/.cache/google-chrome"]
+paths.windows = ["${LOCALAPPDATA}/Google/Chrome/User Data/*/Cache", "${LOCALAPPDATA}/Google/Chrome/User Data/*/Code Cache"]

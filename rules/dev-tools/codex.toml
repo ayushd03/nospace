@@ -1,0 +1,12 @@
+id = "codex"
+name = "Codex"
+category = "dev-tool"
+
+[[targets]]
+id = "worktrees"
+name = "Finished worktrees"
+safety = "caution"
+impact = "Removes agent checkouts that have no uncommitted changes. Branches and commits stay in the main repository."
+paths.all = ["~/.codex/worktrees/*/*"]
+strategy = { kind = "git-worktrees" }
+min_age_days = 7

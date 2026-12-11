@@ -1,0 +1,19 @@
+id = "go"
+name = "Go"
+category = "package-manager"
+
+[[targets]]
+id = "build-cache"
+name = "Build cache"
+safety = "safe"
+impact = "The next build of each Go project is a full rebuild."
+paths.macos = ["~/Library/Caches/go-build"]
+paths.linux = ["~/.cache/go-build"]
+paths.windows = ["${LOCALAPPDATA}/go-build"]
+
+[[targets]]
+id = "modules"
+name = "Module cache"
+safety = "safe"
+impact = "Modules download again on the next build."
+paths.all = ["~/go/pkg/mod"]

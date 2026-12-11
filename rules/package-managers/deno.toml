@@ -1,0 +1,12 @@
+id = "deno"
+name = "Deno"
+category = "package-manager"
+
+[[targets]]
+id = "cache"
+name = "Module cache"
+safety = "safe"
+impact = "Modules download again the next time a script runs."
+paths.macos = ["~/Library/Caches/deno"]
+paths.linux = ["~/.cache/deno"]
+paths.windows = ["${LOCALAPPDATA}/deno"]

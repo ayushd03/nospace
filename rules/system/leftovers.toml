@@ -1,0 +1,31 @@
+id = "leftovers"
+name = "Leftovers from removed apps"
+category = "system"
+
+# A folder counts as a leftover when it is named after an app's bundle id and
+# no app from the same vendor is installed any more, according to Spotlight.
+
+[[targets]]
+id = "library"
+name = "Data and caches of removed apps"
+safety = "caution"
+impact = "Settings, caches and data from apps that are no longer on this Mac. Reinstalling such an app starts it fresh."
+paths.macos = [
+  "~/Library/Application Support/*",
+  "~/Library/Caches/*",
+  "~/Library/HTTPStorages/*",
+  "~/Library/Saved Application State/*",
+  "~/Library/WebKit/*",
+]
+min_age_days = 30
+strategy = { kind = "app-leftovers" }
+
+[[targets]]
+id = "containers"
+name = "Sandboxes of removed apps"
+safety = "caution"
+impact = "Everything a removed App Store app kept on this Mac, including any documents saved inside it. Reinstalling the app starts it fresh."
+paths.macos = ["~/Library/Containers/*"]
+min_age_days = 30
+needs_full_disk_access = true
+strategy = { kind = "app-leftovers" }

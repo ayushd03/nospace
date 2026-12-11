@@ -1,0 +1,12 @@
+id = "uv"
+name = "uv"
+category = "package-manager"
+
+[[targets]]
+id = "cache"
+name = "Package cache"
+safety = "safe"
+impact = "Packages download again on the next install. Frees less than shown if environments share files with the cache."
+paths.macos = ["~/.cache/uv"]
+paths.linux = ["~/.cache/uv"]
+paths.windows = ["${LOCALAPPDATA}/uv/cache"]

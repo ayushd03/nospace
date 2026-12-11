@@ -1,0 +1,12 @@
+id = "crossover"
+name = "CrossOver"
+category = "game"
+
+[[targets]]
+id = "bottles"
+name = "Bottles unused for 30 days"
+safety = "caution"
+impact = "Each bottle holds Windows programs, their settings and saved files. Moved to the Trash."
+paths.macos = ["~/Library/Application Support/CrossOver/Bottles/*"]
+min_age_days = 30
+personal = true

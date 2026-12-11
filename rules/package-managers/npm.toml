@@ -1,0 +1,21 @@
+id = "npm"
+name = "npm"
+category = "package-manager"
+
+[[targets]]
+id = "cache"
+name = "Download cache"
+safety = "safe"
+impact = "Packages download again on the next install. Installed projects are not affected."
+paths.macos = ["~/.npm/_cacache"]
+paths.linux = ["~/.npm/_cacache"]
+paths.windows = ["${LOCALAPPDATA}/npm-cache/_cacache"]
+
+[[targets]]
+id = "npx"
+name = "npx packages"
+safety = "safe"
+impact = "Tools run with npx download again the next time you use them."
+paths.macos = ["~/.npm/_npx"]
+paths.linux = ["~/.npm/_npx"]
+paths.windows = ["${LOCALAPPDATA}/npm-cache/_npx"]

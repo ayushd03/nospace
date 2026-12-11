@@ -1,0 +1,10 @@
+id = "rembg"
+name = "rembg"
+category = "ai-model"
+
+[[targets]]
+id = "models"
+name = "Background-removal models"
+safety = "caution"
+impact = "Models download again the next time rembg runs."
+paths.all = ["~/.u2net", "~/.rembg"]

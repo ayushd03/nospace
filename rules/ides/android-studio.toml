@@ -1,0 +1,19 @@
+id = "android-studio"
+name = "Android Studio"
+category = "ide"
+
+[[targets]]
+id = "caches"
+name = "Indexes and caches"
+safety = "safe"
+impact = "Android Studio re-indexes your projects on the next launch."
+paths.macos = ["~/Library/Caches/Google/AndroidStudio*"]
+paths.linux = ["~/.cache/Google/AndroidStudio*"]
+paths.windows = ["${LOCALAPPDATA}/Google/AndroidStudio*/caches"]
+
+[[targets]]
+id = "emulators"
+name = "Emulator devices"
+safety = "caution"
+impact = "Deletes virtual devices and everything installed on them. You recreate them in Device Manager."
+paths.all = ["~/.android/avd/*.avd"]

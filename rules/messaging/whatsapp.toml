@@ -1,0 +1,12 @@
+id = "whatsapp"
+name = "WhatsApp"
+category = "messaging"
+
+[[targets]]
+id = "media"
+name = "Photos, videos and voice notes"
+safety = "caution"
+impact = "Media from your chats disappears from WhatsApp on this Mac. Your phone keeps its own copies. Moved to the Trash."
+paths.macos = ["~/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Message/Media"]
+needs_full_disk_access = true
+personal = true

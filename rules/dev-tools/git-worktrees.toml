@@ -1,0 +1,17 @@
+id = "git-worktrees"
+name = "Git worktrees"
+category = "dev-tool"
+
+[[targets]]
+id = "finished"
+name = "Finished worktrees"
+safety = "caution"
+impact = "Removes worktrees untouched for two weeks that have no uncommitted changes. Branches and commits stay in the main repository."
+paths.all = [
+  "~/*/.worktrees/*",
+  "~/*/*/.worktrees/*",
+  "~/*/.claude/worktrees/*",
+  "~/*/*/.claude/worktrees/*",
+]
+strategy = { kind = "git-worktrees" }
+min_age_days = 14

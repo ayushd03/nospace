@@ -1,0 +1,10 @@
+id = "davinci-resolve"
+name = "DaVinci Resolve"
+category = "media"
+
+[[targets]]
+id = "render-cache"
+name = "Render cache"
+safety = "safe"
+impact = "Resolve renders it again as you play the timeline. Projects and media are kept."
+paths.macos = ["~/Movies/CacheClip"]

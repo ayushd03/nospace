@@ -1,0 +1,20 @@
+id = "jetbrains"
+name = "JetBrains IDEs"
+category = "ide"
+
+[[targets]]
+id = "caches"
+name = "Indexes and caches"
+safety = "safe"
+impact = "Each IDE re-indexes your projects on the next launch. Settings and projects are kept."
+paths.macos = ["~/Library/Caches/JetBrains"]
+paths.linux = ["~/.cache/JetBrains"]
+paths.windows = ["${LOCALAPPDATA}/JetBrains/*/caches"]
+
+[[targets]]
+id = "logs"
+name = "Logs"
+safety = "safe"
+impact = "Old IDE log files are removed."
+paths.macos = ["~/Library/Logs/JetBrains"]
+paths.windows = ["${LOCALAPPDATA}/JetBrains/*/log"]

@@ -1,0 +1,11 @@
+id = "logs"
+name = "App logs"
+category = "system"
+
+[[targets]]
+id = "user-logs"
+name = "Old log files"
+safety = "safe"
+impact = "Removes app log files and crash reports older than two weeks."
+paths.macos = ["~/Library/Logs/*"]
+min_age_days = 14

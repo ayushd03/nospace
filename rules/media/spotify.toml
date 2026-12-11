@@ -1,0 +1,12 @@
+id = "spotify"
+name = "Spotify"
+category = "media"
+
+[[targets]]
+id = "cache"
+name = "Streaming cache"
+safety = "safe"
+impact = "Songs buffer again as you play them. Downloads for offline listening are kept."
+paths.macos = ["~/Library/Caches/com.spotify.client"]
+paths.linux = ["~/.cache/spotify"]
+paths.windows = ["${LOCALAPPDATA}/Spotify/Data"]

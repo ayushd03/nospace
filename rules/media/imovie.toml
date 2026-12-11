@@ -1,0 +1,10 @@
+id = "imovie"
+name = "iMovie"
+category = "media"
+
+[[targets]]
+id = "render-files"
+name = "Render files"
+safety = "caution"
+impact = "Quit iMovie first. It renders effects and transitions again as you play."
+paths.macos = ["~/Movies/iMovie Library.imovielibrary/*/Render Files"]

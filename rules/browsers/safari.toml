@@ -1,0 +1,11 @@
+id = "safari"
+name = "Safari"
+category = "browser"
+
+[[targets]]
+id = "cache"
+name = "Web cache"
+safety = "safe"
+impact = "Pages load slower once while Safari rebuilds the cache. Logins, history and bookmarks are kept."
+paths.macos = ["~/Library/Caches/com.apple.Safari", "~/Library/Containers/com.apple.Safari/Data/Library/Caches"]
+needs_full_disk_access = true

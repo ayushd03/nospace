@@ -1,0 +1,11 @@
+id = "maestro"
+name = "Maestro"
+category = "dev-tool"
+
+[[targets]]
+id = "test-runs"
+name = "Old test recordings"
+safety = "safe"
+impact = "Removes screenshots and logs from test runs older than a week."
+paths.all = ["~/.maestro/tests/*"]
+min_age_days = 7

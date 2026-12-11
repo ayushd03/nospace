@@ -1,0 +1,14 @@
+id = "sound-libraries"
+name = "GarageBand and Logic"
+category = "media"
+
+[[targets]]
+id = "libraries"
+name = "Instrument and loop libraries"
+impact = "Remove sound packs you don't use in Logic Pro > Sound Library > Open Sound Library Manager. If you no longer use GarageBand, deleting the app removes its library."
+paths.macos = [
+  "/Library/Application Support/GarageBand",
+  "/Library/Application Support/Logic",
+  "/Library/Audio/Apple Loops",
+]
+strategy = { kind = "report" }

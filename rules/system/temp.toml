@@ -1,0 +1,23 @@
+id = "temp"
+name = "Temporary files"
+category = "system"
+
+[[targets]]
+id = "user"
+name = "Your temporary files, older than a week"
+safety = "caution"
+impact = "Files apps left in their temporary folder. Quit apps you started more than a week ago before cleaning."
+paths.macos = ["${TMPDIR}/*"]
+paths.windows = ["${TEMP}/*"]
+min_age_days = 7
+fallback = true
+
+[[targets]]
+id = "shared"
+name = "Shared temporary files, older than a week"
+safety = "caution"
+impact = "Your files in the shared temporary folder, such as checkouts and downloads tools left behind. Other users' files are never listed."
+paths.macos = ["${SYSTEM_TEMP}/*"]
+paths.linux = ["${SYSTEM_TEMP}/*"]
+min_age_days = 7
+fallback = true

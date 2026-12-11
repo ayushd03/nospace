@@ -1,0 +1,11 @@
+id = "mail"
+name = "Mail"
+category = "messaging"
+
+[[targets]]
+id = "downloads"
+name = "Opened attachments"
+safety = "safe"
+impact = "Copies Mail made when you opened attachments. The originals stay in your email."
+paths.macos = ["~/Library/Containers/com.apple.mail/Data/Library/Mail Downloads/*"]
+needs_full_disk_access = true

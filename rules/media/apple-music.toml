@@ -1,0 +1,10 @@
+id = "apple-music"
+name = "Apple Music"
+category = "media"
+
+[[targets]]
+id = "cache"
+name = "Streaming cache"
+safety = "safe"
+impact = "Songs buffer again as you play them. Downloaded music is kept."
+paths.macos = ["~/Library/Caches/com.apple.Music"]

@@ -1,0 +1,31 @@
+id = "installers"
+name = "Old downloads"
+category = "system"
+
+[[targets]]
+id = "downloads"
+name = "Installers in Downloads"
+safety = "caution"
+impact = "Installer files downloaded more than 30 days ago. Installed apps are not affected. Moved to the Trash."
+paths.macos = ["~/Downloads/*.dmg", "~/Downloads/*.pkg"]
+paths.windows = ["~/Downloads/*.msi", "~/Downloads/*.exe"]
+paths.linux = ["~/Downloads/*.deb", "~/Downloads/*.rpm", "~/Downloads/*.AppImage"]
+min_age_days = 30
+personal = true
+
+[[targets]]
+id = "archives"
+name = "Archives and disk images in Downloads"
+safety = "caution"
+impact = "Zip files, disk images and other archives downloaded more than 30 days ago. Check you extracted what you need. Moved to the Trash."
+paths.all = [
+  "~/Downloads/*.zip",
+  "~/Downloads/*.7z",
+  "~/Downloads/*.rar",
+  "~/Downloads/*.tar.gz",
+  "~/Downloads/*.tgz",
+  "~/Downloads/*.iso",
+]
+paths.macos = ["~/Downloads/*.xip"]
+min_age_days = 30
+personal = true

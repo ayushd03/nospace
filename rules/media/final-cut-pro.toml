@@ -1,0 +1,17 @@
+id = "final-cut-pro"
+name = "Final Cut Pro"
+category = "media"
+
+[[targets]]
+id = "render-files"
+name = "Render files"
+safety = "caution"
+impact = "Quit Final Cut Pro first. It renders effects and transitions again as you play."
+paths.macos = ["~/Movies/*.fcpbundle/*/Render Files"]
+
+[[targets]]
+id = "transcoded"
+name = "Optimized and proxy media"
+safety = "caution"
+impact = "Quit Final Cut Pro first. It can recreate these from your original media, as long as the originals are still connected."
+paths.macos = ["~/Movies/*.fcpbundle/*/Transcoded Media"]

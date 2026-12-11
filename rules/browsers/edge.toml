@@ -1,0 +1,12 @@
+id = "edge"
+name = "Microsoft Edge"
+category = "browser"
+
+[[targets]]
+id = "cache"
+name = "Web cache"
+safety = "safe"
+impact = "Pages load slower once while Edge rebuilds the cache. Logins, history and favorites are kept."
+paths.macos = ["~/Library/Caches/Microsoft Edge"]
+paths.linux = ["~/.cache/microsoft-edge"]
+paths.windows = ["${LOCALAPPDATA}/Microsoft/Edge/User Data/*/Cache", "${LOCALAPPDATA}/Microsoft/Edge/User Data/*/Code Cache"]

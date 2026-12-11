@@ -1,0 +1,32 @@
+id = "t3-code"
+name = "T3 Code"
+category = "dev-tool"
+
+[[targets]]
+id = "worktrees"
+name = "Finished worktrees"
+safety = "caution"
+impact = "Removes agent checkouts that have no uncommitted changes. Branches and commits stay in the main repository."
+paths.all = ["~/.t3/worktrees/*/*"]
+strategy = { kind = "git-worktrees" }
+min_age_days = 7
+
+[[targets]]
+id = "logs"
+name = "Old logs"
+safety = "safe"
+impact = "Removes log files older than a week."
+paths.all = ["~/.t3/userdata/logs/*"]
+min_age_days = 7
+
+[[targets]]
+id = "caches"
+name = "Preview and updater caches"
+safety = "safe"
+impact = "Previews load slower once and the next update downloads again."
+paths.macos = [
+  "~/Library/Caches/t3code-updater",
+  "~/Library/Application Support/t3code-v2/Cache",
+  "~/Library/Application Support/t3code-v2/Code Cache",
+  "~/Library/Application Support/t3code-v2/Partitions/*/Cache",
+]

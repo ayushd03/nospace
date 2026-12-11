@@ -1,0 +1,11 @@
+id = "vivaldi"
+name = "Vivaldi"
+category = "browser"
+
+[[targets]]
+id = "cache"
+name = "Web cache"
+safety = "safe"
+impact = "Pages load slower once while Vivaldi rebuilds the cache. Logins, history and bookmarks are kept."
+paths.macos = ["~/Library/Caches/Vivaldi"]
+paths.linux = ["~/.cache/vivaldi"]

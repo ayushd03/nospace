@@ -1,0 +1,10 @@
+id = "ollama"
+name = "Ollama"
+category = "ai-model"
+
+[[targets]]
+id = "models"
+name = "Downloaded models"
+safety = "caution"
+impact = "Removes every pulled model. Use `ollama rm` instead to remove just one."
+paths.all = ["~/.ollama/models"]

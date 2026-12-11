@@ -1,0 +1,11 @@
+id = "messages"
+name = "Messages"
+category = "messaging"
+
+[[targets]]
+id = "attachments"
+name = "Photos and videos in Messages"
+impact = "Messages keeps every attachment you have received. Review the largest in Storage settings, or set Messages > Settings > General > Keep messages to 1 year."
+paths.macos = ["~/Library/Messages/Attachments"]
+needs_full_disk_access = true
+strategy = { kind = "report", action = "Open Storage", link = "x-apple.systempreferences:com.apple.settings.Storage" }

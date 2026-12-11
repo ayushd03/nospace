@@ -1,0 +1,23 @@
+id = "teams"
+name = "Microsoft Teams"
+category = "messaging"
+
+[[targets]]
+id = "cache"
+name = "Cache"
+safety = "safe"
+impact = "Teams reloads images and files as you open chats. Quit Teams first."
+paths.macos = ["~/Library/Containers/com.microsoft.teams2/Data/Library/Caches"]
+needs_full_disk_access = true
+
+[[targets]]
+id = "classic-cache"
+name = "Cache (classic Teams)"
+safety = "safe"
+impact = "Teams reloads images and files as you open chats. Quit Teams first."
+paths.macos = [
+  "~/Library/Application Support/Microsoft/Teams/Cache",
+  "~/Library/Application Support/Microsoft/Teams/Code Cache",
+  "~/Library/Application Support/Microsoft/Teams/GPUCache",
+  "~/Library/Application Support/Microsoft/Teams/Service Worker/CacheStorage",
+]

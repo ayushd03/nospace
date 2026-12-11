@@ -1,0 +1,11 @@
+id = "duckduckgo"
+name = "DuckDuckGo"
+category = "browser"
+
+[[targets]]
+id = "cache"
+name = "Web cache"
+safety = "safe"
+impact = "Pages load slower once while the browser rebuilds the cache. Bookmarks and settings are kept."
+paths.macos = ["~/Library/Containers/com.duckduckgo.macos.browser/Data/Library/Caches"]
+needs_full_disk_access = true

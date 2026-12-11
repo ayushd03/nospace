@@ -1,0 +1,17 @@
+id = "microsoft-office"
+name = "Microsoft Office"
+category = "app"
+
+[[targets]]
+id = "cache"
+name = "Cache"
+safety = "safe"
+impact = "Word, Excel, PowerPoint, Outlook and OneNote rebuild their caches when next opened. Documents and mail are kept."
+paths.macos = [
+  "~/Library/Containers/com.microsoft.Word/Data/Library/Caches",
+  "~/Library/Containers/com.microsoft.Excel/Data/Library/Caches",
+  "~/Library/Containers/com.microsoft.Powerpoint/Data/Library/Caches",
+  "~/Library/Containers/com.microsoft.Outlook/Data/Library/Caches",
+  "~/Library/Containers/com.microsoft.onenote.mac/Data/Library/Caches",
+]
+needs_full_disk_access = true

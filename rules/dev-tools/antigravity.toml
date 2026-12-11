@@ -1,0 +1,16 @@
+id = "antigravity"
+name = "Antigravity"
+category = "dev-tool"
+
+[[targets]]
+id = "old-conversations"
+name = "Conversations older than 30 days"
+safety = "caution"
+impact = "Permanently removes old agent conversations and their saved working files. You can no longer reopen or search them."
+paths.all = [
+  "~/.gemini/antigravity/conversations/*",
+  "~/.gemini/antigravity/brain/*",
+  "~/.t3/userdata/providers/antigravity/*/antigravity-acp/conversations/*",
+  "~/.t3/userdata/providers/antigravity/*/antigravity-acp/brain/*",
+]
+min_age_days = 30

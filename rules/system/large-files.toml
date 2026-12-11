@@ -1,0 +1,12 @@
+id = "large-files"
+name = "Large files"
+category = "system"
+
+[[targets]]
+id = "old-large-files"
+name = "Files over 200 MB, untouched for 30 days"
+safety = "caution"
+impact = "These are your own files: videos, archives, disk images. Review each one. They are always moved to the Trash, never deleted outright."
+paths.all = ["~"]
+min_age_days = 30
+strategy = { kind = "large-files", min_size_mb = 200, max_depth = 6 }

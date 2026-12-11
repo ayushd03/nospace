@@ -1,0 +1,19 @@
+id = "steam"
+name = "Steam"
+category = "game"
+
+[[targets]]
+id = "shader-cache"
+name = "Shader cache"
+safety = "safe"
+impact = "Games compile their shaders again, so they may stutter briefly the first time you play."
+paths.macos = ["~/Library/Application Support/Steam/steamapps/shadercache"]
+paths.linux = ["~/.local/share/Steam/steamapps/shadercache"]
+
+[[targets]]
+id = "games"
+name = "Installed Steam games"
+impact = "Uninstall games you no longer play from your Steam library. Deleting their files directly would leave Steam thinking they are installed."
+paths.macos = ["~/Library/Application Support/Steam/steamapps/common"]
+paths.linux = ["~/.local/share/Steam/steamapps/common"]
+strategy = { kind = "report" }

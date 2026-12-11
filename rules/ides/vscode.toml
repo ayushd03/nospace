@@ -1,0 +1,30 @@
+id = "vscode"
+name = "Visual Studio Code"
+category = "ide"
+
+[[targets]]
+id = "caches"
+name = "Caches and logs"
+safety = "safe"
+impact = "VS Code starts slower once. Settings, extensions and open workspaces are kept."
+paths.macos = [
+  "~/Library/Application Support/Code/Cache",
+  "~/Library/Application Support/Code/Code Cache",
+  "~/Library/Application Support/Code/CachedData",
+  "~/Library/Application Support/Code/CachedExtensionVSIXs",
+  "~/Library/Application Support/Code/logs",
+]
+paths.linux = [
+  "~/.config/Code/Cache",
+  "~/.config/Code/Code Cache",
+  "~/.config/Code/CachedData",
+  "~/.config/Code/CachedExtensionVSIXs",
+  "~/.config/Code/logs",
+]
+paths.windows = [
+  "${APPDATA}/Code/Cache",
+  "${APPDATA}/Code/Code Cache",
+  "${APPDATA}/Code/CachedData",
+  "${APPDATA}/Code/CachedExtensionVSIXs",
+  "${APPDATA}/Code/logs",
+]

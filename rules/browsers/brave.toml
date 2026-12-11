@@ -1,0 +1,12 @@
+id = "brave"
+name = "Brave"
+category = "browser"
+
+[[targets]]
+id = "cache"
+name = "Web cache"
+safety = "safe"
+impact = "Pages load slower once while Brave rebuilds the cache. Logins, history and bookmarks are kept."
+paths.macos = ["~/Library/Caches/BraveSoftware/Brave-Browser"]
+paths.linux = ["~/.cache/BraveSoftware/Brave-Browser"]
+paths.windows = ["${LOCALAPPDATA}/BraveSoftware/Brave-Browser/User Data/*/Cache", "${LOCALAPPDATA}/BraveSoftware/Brave-Browser/User Data/*/Code Cache"]

@@ -1,0 +1,10 @@
+id = "docker"
+name = "Docker Desktop"
+category = "virtual-machine"
+
+[[targets]]
+id = "disk"
+name = "Docker Desktop disk image"
+impact = "Holds every image, container and volume. Run docker system prune -a to remove unused ones, or lower the disk limit in Docker Desktop > Settings > Resources."
+paths.macos = ["~/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw"]
+strategy = { kind = "report" }

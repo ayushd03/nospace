@@ -1,0 +1,12 @@
+id = "playwright"
+name = "Playwright"
+category = "dev-tool"
+
+[[targets]]
+id = "browsers"
+name = "Downloaded browsers"
+safety = "safe"
+impact = "Run `npx playwright install` before the next test run."
+paths.macos = ["~/Library/Caches/ms-playwright"]
+paths.linux = ["~/.cache/ms-playwright"]
+paths.windows = ["${LOCALAPPDATA}/ms-playwright"]

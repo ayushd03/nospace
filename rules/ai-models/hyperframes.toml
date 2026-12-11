@@ -1,0 +1,10 @@
+id = "hyperframes"
+name = "HyperFrames"
+category = "ai-model"
+
+[[targets]]
+id = "downloads"
+name = "Downloaded models and browser"
+safety = "caution"
+impact = "The speech model and bundled browser download again the next time you render."
+paths.all = ["~/.cache/hyperframes/whisper", "~/.cache/hyperframes/chrome", "~/.cache/hyperframes/node-compile-cache"]

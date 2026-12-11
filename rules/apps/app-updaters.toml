@@ -1,0 +1,10 @@
+id = "app-updaters"
+name = "App updaters"
+category = "app"
+
+[[targets]]
+id = "downloads"
+name = "Downloaded updates"
+safety = "safe"
+impact = "Apps download their next update again. Installed apps are not affected."
+paths.macos = ["~/Library/Caches/*.ShipIt"]

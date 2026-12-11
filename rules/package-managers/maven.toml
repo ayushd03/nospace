@@ -1,0 +1,10 @@
+id = "maven"
+name = "Maven"
+category = "package-manager"
+
+[[targets]]
+id = "repository"
+name = "Local repository"
+safety = "caution"
+impact = "Dependencies download again on the next build. Artifacts you installed locally with `mvn install` are lost."
+paths.all = ["~/.m2/repository"]

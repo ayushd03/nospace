@@ -1,0 +1,10 @@
+id = "puppeteer"
+name = "Puppeteer"
+category = "dev-tool"
+
+[[targets]]
+id = "browsers"
+name = "Downloaded browsers"
+safety = "safe"
+impact = "Puppeteer downloads its browser again on the next install."
+paths.all = ["~/.cache/puppeteer"]

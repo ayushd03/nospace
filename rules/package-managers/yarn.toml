@@ -1,0 +1,13 @@
+id = "yarn"
+name = "Yarn"
+category = "package-manager"
+
+[[targets]]
+id = "cache"
+name = "Download cache"
+safety = "safe"
+impact = "Packages download again on the next install."
+paths.all = ["~/.yarn/berry/cache"]
+paths.macos = ["~/Library/Caches/Yarn"]
+paths.linux = ["~/.cache/yarn"]
+paths.windows = ["${LOCALAPPDATA}/Yarn/Cache"]

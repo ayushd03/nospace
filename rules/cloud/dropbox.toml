@@ -1,0 +1,11 @@
+id = "dropbox"
+name = "Dropbox"
+category = "cloud"
+
+[[targets]]
+id = "cache"
+name = "Cache"
+safety = "safe"
+impact = "Dropbox's own temporary copies. It clears them after a few days anyway. Your files are not affected."
+paths.macos = ["~/Library/CloudStorage/Dropbox*/.dropbox.cache", "~/Dropbox*/.dropbox.cache"]
+paths.linux = ["~/Dropbox*/.dropbox.cache"]

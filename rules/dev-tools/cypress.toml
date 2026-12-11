@@ -1,0 +1,12 @@
+id = "cypress"
+name = "Cypress"
+category = "dev-tool"
+
+[[targets]]
+id = "binaries"
+name = "Downloaded binaries"
+safety = "safe"
+impact = "Cypress downloads its binary again on the next install."
+paths.macos = ["~/Library/Caches/Cypress"]
+paths.linux = ["~/.cache/Cypress"]
+paths.windows = ["${LOCALAPPDATA}/Cypress/Cache"]

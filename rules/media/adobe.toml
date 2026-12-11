@@ -1,0 +1,24 @@
+id = "adobe"
+name = "Adobe"
+category = "media"
+
+[[targets]]
+id = "media-cache"
+name = "Media cache"
+safety = "safe"
+impact = "Premiere Pro, After Effects and Audition rebuild audio and video previews when you next open a project."
+paths.macos = [
+  "~/Library/Application Support/Adobe/Common/Media Cache Files",
+  "~/Library/Application Support/Adobe/Common/Media Cache",
+]
+paths.windows = [
+  "${APPDATA}/Adobe/Common/Media Cache Files",
+  "${APPDATA}/Adobe/Common/Media Cache",
+]
+
+[[targets]]
+id = "caches"
+name = "App caches"
+safety = "safe"
+impact = "Creative Cloud apps rebuild these when next opened."
+paths.macos = ["~/Library/Caches/Adobe"]

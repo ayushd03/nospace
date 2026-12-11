@@ -1,0 +1,12 @@
+id = "virtualbox"
+name = "VirtualBox"
+category = "virtual-machine"
+
+[[targets]]
+id = "machines"
+name = "Virtual machines unused for 30 days"
+safety = "caution"
+impact = "A whole virtual computer, with everything installed and saved in it. Moved to the Trash."
+paths.all = ["~/VirtualBox VMs/*"]
+min_age_days = 30
+personal = true

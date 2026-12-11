@@ -1,0 +1,12 @@
+id = "composer"
+name = "Composer (PHP)"
+category = "package-manager"
+
+[[targets]]
+id = "cache"
+name = "Download cache"
+safety = "safe"
+impact = "Packages download again on the next install."
+paths.macos = ["~/Library/Caches/composer"]
+paths.linux = ["~/.cache/composer"]
+paths.windows = ["${LOCALAPPDATA}/Composer"]

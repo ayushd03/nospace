@@ -1,0 +1,12 @@
+id = "trash"
+name = "Trash"
+category = "system"
+
+[[targets]]
+id = "items"
+name = "Items in the Trash"
+safety = "caution"
+impact = "Deletes them for good. They cannot be recovered after this."
+paths.macos = ["~/.Trash/*"]
+paths.linux = ["~/.local/share/Trash/files/*"]
+needs_full_disk_access = true

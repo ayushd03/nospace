@@ -1,0 +1,11 @@
+id = "zed"
+name = "Zed"
+category = "ide"
+
+[[targets]]
+id = "cache"
+name = "Cache"
+safety = "safe"
+impact = "Zed rebuilds its cache on the next launch."
+paths.macos = ["~/Library/Caches/Zed"]
+paths.linux = ["~/.cache/zed"]

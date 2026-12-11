@@ -1,0 +1,11 @@
+id = "onedrive"
+name = "OneDrive"
+category = "cloud"
+
+[[targets]]
+id = "cache"
+name = "Cache"
+safety = "safe"
+impact = "OneDrive rebuilds its cache. Your files are not affected."
+paths.macos = ["~/Library/Containers/com.microsoft.OneDrive-mac/Data/Library/Caches"]
+needs_full_disk_access = true

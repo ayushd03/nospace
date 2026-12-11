@@ -1,0 +1,10 @@
+id = "nuget"
+name = "NuGet (.NET)"
+category = "package-manager"
+
+[[targets]]
+id = "packages"
+name = "Global packages"
+safety = "safe"
+impact = "Packages are restored again on the next build."
+paths.all = ["~/.nuget/packages"]

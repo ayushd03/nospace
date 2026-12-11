@@ -1,0 +1,36 @@
+id = "xcode"
+name = "Xcode"
+category = "ide"
+
+[[targets]]
+id = "derived-data"
+name = "Derived data"
+safety = "safe"
+impact = "The next build of each project is a full rebuild."
+paths.macos = ["~/Library/Developer/Xcode/DerivedData/*"]
+
+[[targets]]
+id = "device-support"
+name = "Device support files"
+safety = "safe"
+impact = "Xcode copies debug symbols again the next time you connect each device."
+paths.macos = [
+  "~/Library/Developer/Xcode/iOS DeviceSupport/*",
+  "~/Library/Developer/Xcode/watchOS DeviceSupport/*",
+  "~/Library/Developer/Xcode/tvOS DeviceSupport/*",
+]
+
+[[targets]]
+id = "caches"
+name = "Simulator and documentation caches"
+safety = "safe"
+impact = "Simulators and the documentation viewer rebuild their caches when next used."
+paths.macos = ["~/Library/Developer/CoreSimulator/Caches", "~/Library/Developer/Xcode/DocumentationCache"]
+
+[[targets]]
+id = "archives"
+name = "Archives"
+safety = "caution"
+impact = "Removes archived app builds and their debug symbols. You can no longer symbolicate crash logs for those releases."
+paths.macos = ["~/Library/Developer/Xcode/Archives/*"]
+min_age_days = 90

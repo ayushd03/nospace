@@ -1,0 +1,19 @@
+id = "zoom"
+name = "Zoom"
+category = "messaging"
+
+[[targets]]
+id = "cache"
+name = "Cache"
+safety = "safe"
+impact = "Zoom downloads avatars and backgrounds again. Settings are kept."
+paths.macos = ["~/Library/Caches/us.zoom.xos"]
+
+[[targets]]
+id = "recordings"
+name = "Meeting recordings older than 30 days"
+safety = "caution"
+impact = "Recordings saved on this Mac. Cloud recordings are not affected. Moved to the Trash."
+paths.all = ["~/Documents/Zoom/*"]
+min_age_days = 30
+personal = true

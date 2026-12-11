@@ -1,0 +1,10 @@
+id = "lm-studio"
+name = "LM Studio"
+category = "ai-model"
+
+[[targets]]
+id = "models"
+name = "Downloaded models"
+safety = "caution"
+impact = "Each model has to be downloaded again before you can use it."
+paths.all = ["~/.lmstudio/models/*/*"]

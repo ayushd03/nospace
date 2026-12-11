@@ -1,0 +1,12 @@
+id = "poetry"
+name = "Poetry"
+category = "package-manager"
+
+[[targets]]
+id = "cache"
+name = "Download cache"
+safety = "safe"
+impact = "Packages download again on the next install."
+paths.macos = ["~/Library/Caches/pypoetry/cache", "~/Library/Caches/pypoetry/artifacts"]
+paths.linux = ["~/.cache/pypoetry/cache", "~/.cache/pypoetry/artifacts"]
+paths.windows = ["${LOCALAPPDATA}/pypoetry/Cache/cache", "${LOCALAPPDATA}/pypoetry/Cache/artifacts"]

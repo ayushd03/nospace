@@ -1,0 +1,12 @@
+id = "huggingface"
+name = "Hugging Face"
+category = "ai-model"
+
+[[targets]]
+id = "models"
+name = "Downloaded models and datasets"
+safety = "caution"
+impact = "Removes every cached model and dataset. Each one downloads again the next time code asks for it, which can take a long time."
+# The whole hub, not one row per model: newer layouts keep every model's files
+# in one shared `blobs` folder, so a single model folder holds only links.
+paths.all = ["~/.cache/huggingface/hub", "~/.cache/huggingface/xet"]

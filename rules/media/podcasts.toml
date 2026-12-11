@@ -1,0 +1,11 @@
+id = "podcasts"
+name = "Apple Podcasts"
+category = "media"
+
+[[targets]]
+id = "downloads"
+name = "Downloaded episodes"
+safety = "caution"
+impact = "Episodes stream again, or download again, when you play them."
+paths.macos = ["~/Library/Group Containers/243LU875E5.groups.com.apple.podcasts/Library/Cache"]
+needs_full_disk_access = true

@@ -1,0 +1,12 @@
+id = "pip"
+name = "pip"
+category = "package-manager"
+
+[[targets]]
+id = "cache"
+name = "Download cache"
+safety = "safe"
+impact = "Packages download again on the next install. Existing environments are not affected."
+paths.macos = ["~/Library/Caches/pip"]
+paths.linux = ["~/.cache/pip"]
+paths.windows = ["${LOCALAPPDATA}/pip/Cache"]

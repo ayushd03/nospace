@@ -1,0 +1,21 @@
+id = "claude-code"
+name = "Claude Code"
+category = "dev-tool"
+
+[[targets]]
+id = "old-versions"
+name = "Old versions"
+safety = "safe"
+impact = "Removes earlier builds left behind by auto-update. The two newest are kept."
+paths.macos = ["~/.local/share/claude/versions/*"]
+paths.linux = ["~/.local/share/claude/versions/*"]
+strategy = { kind = "keep-newest", keep = 2 }
+
+[[targets]]
+id = "session-temp"
+name = "Old session scratch files"
+safety = "caution"
+impact = "Removes temporary files and saved command output from sessions untouched for three days. A session you resume later loses its scratch files."
+paths.macos = ["${SYSTEM_TEMP}/claude-*/*/*"]
+paths.linux = ["${SYSTEM_TEMP}/claude-*/*/*"]
+min_age_days = 3

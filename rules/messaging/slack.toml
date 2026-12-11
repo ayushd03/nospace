@@ -1,0 +1,16 @@
+id = "slack"
+name = "Slack"
+category = "messaging"
+
+[[targets]]
+id = "cache"
+name = "Cache"
+safety = "safe"
+impact = "Slack reloads images and files as you open channels. Quit Slack first."
+paths.macos = [
+  "~/Library/Application Support/Slack/Cache",
+  "~/Library/Application Support/Slack/Code Cache",
+  "~/Library/Application Support/Slack/Service Worker/CacheStorage",
+]
+paths.linux = ["~/.config/Slack/Cache", "~/.config/Slack/Code Cache", "~/.config/Slack/Service Worker/CacheStorage"]
+paths.windows = ["${APPDATA}/Slack/Cache", "${APPDATA}/Slack/Code Cache", "${APPDATA}/Slack/Service Worker/CacheStorage"]

@@ -1,0 +1,20 @@
+id = "iphone-ipad"
+name = "iPhone and iPad"
+category = "backup"
+
+[[targets]]
+id = "backups"
+name = "Device backups"
+safety = "caution"
+impact = "Backups Finder made of your devices. If one is the only backup of a device that does not use iCloud Backup, it is gone. Moved to the Trash."
+paths.macos = ["~/Library/Application Support/MobileSync/Backup/*"]
+paths.windows = ["${APPDATA}/Apple Computer/MobileSync/Backup/*"]
+needs_full_disk_access = true
+personal = true
+
+[[targets]]
+id = "updates"
+name = "Software update files"
+safety = "safe"
+impact = "Finder downloads the update again if you restore or update a device from this Mac."
+paths.macos = ["~/Library/iTunes/iPhone Software Updates/*.ipsw", "~/Library/iTunes/iPad Software Updates/*.ipsw"]

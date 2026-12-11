@@ -1,0 +1,12 @@
+id = "vmware-fusion"
+name = "VMware Fusion"
+category = "virtual-machine"
+
+[[targets]]
+id = "machines"
+name = "Virtual machines unused for 30 days"
+safety = "caution"
+impact = "A whole virtual computer, with everything installed and saved in it. Moved to the Trash."
+paths.macos = ["~/Virtual Machines.localized/*.vmwarevm", "~/Documents/Virtual Machines.localized/*.vmwarevm"]
+min_age_days = 30
+personal = true

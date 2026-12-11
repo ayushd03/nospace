@@ -1,0 +1,10 @@
+id = "icloud-drive"
+name = "iCloud Drive"
+category = "cloud"
+
+[[targets]]
+id = "downloaded"
+name = "iCloud Drive files kept on this Mac"
+impact = "Turn on Optimize Mac Storage in System Settings > Apple Account > iCloud > iCloud Drive, or right-click files you don't need offline in Finder and choose Remove Download."
+paths.macos = ["~/Library/Mobile Documents"]
+strategy = { kind = "report", action = "Open Storage", link = "x-apple.systempreferences:com.apple.settings.Storage" }

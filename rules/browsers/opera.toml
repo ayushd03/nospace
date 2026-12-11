@@ -1,0 +1,11 @@
+id = "opera"
+name = "Opera"
+category = "browser"
+
+[[targets]]
+id = "cache"
+name = "Web cache"
+safety = "safe"
+impact = "Pages load slower once while Opera rebuilds the cache. Logins, history and bookmarks are kept."
+paths.macos = ["~/Library/Caches/com.operasoftware.Opera", "~/Library/Caches/com.operasoftware.OperaGX"]
+paths.linux = ["~/.cache/opera"]

@@ -1,0 +1,15 @@
+id = "discord"
+name = "Discord"
+category = "messaging"
+
+[[targets]]
+id = "cache"
+name = "Cache"
+safety = "safe"
+impact = "Discord reloads images and media as you browse. Quit Discord first."
+paths.macos = [
+  "~/Library/Application Support/discord/Cache",
+  "~/Library/Application Support/discord/Code Cache",
+]
+paths.linux = ["~/.config/discord/Cache", "~/.config/discord/Code Cache"]
+paths.windows = ["${APPDATA}/discord/Cache", "${APPDATA}/discord/Code Cache"]

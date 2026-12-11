@@ -1,0 +1,12 @@
+id = "parallels"
+name = "Parallels Desktop"
+category = "virtual-machine"
+
+[[targets]]
+id = "machines"
+name = "Virtual machines unused for 30 days"
+safety = "caution"
+impact = "A whole virtual computer, with everything installed and saved in it. Moved to the Trash."
+paths.macos = ["~/Parallels/*.pvm"]
+min_age_days = 30
+personal = true

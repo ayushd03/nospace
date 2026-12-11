@@ -1,0 +1,10 @@
+id = "torch"
+name = "PyTorch Hub"
+category = "ai-model"
+
+[[targets]]
+id = "hub"
+name = "Downloaded checkpoints"
+safety = "caution"
+impact = "Checkpoints download again the next time code loads them."
+paths.all = ["~/.cache/torch/hub"]

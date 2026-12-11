@@ -1,0 +1,10 @@
+id = "whisper"
+name = "Whisper"
+category = "ai-model"
+
+[[targets]]
+id = "models"
+name = "Speech models"
+safety = "caution"
+impact = "Models download again the next time you transcribe audio."
+paths.all = ["~/.cache/whisper"]

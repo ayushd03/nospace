@@ -1,0 +1,10 @@
+id = "epic-games"
+name = "Epic Games"
+category = "game"
+
+[[targets]]
+id = "games"
+name = "Installed Epic games"
+impact = "Uninstall games you no longer play from the Epic Games Launcher library."
+paths.macos = ["/Users/Shared/Epic Games"]
+strategy = { kind = "report" }

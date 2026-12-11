@@ -1,0 +1,17 @@
+id = "gradle"
+name = "Gradle"
+category = "package-manager"
+
+[[targets]]
+id = "caches"
+name = "Dependency and build caches"
+safety = "safe"
+impact = "Dependencies download again and the next build is slower. Stop running Gradle daemons first."
+paths.all = ["~/.gradle/caches"]
+
+[[targets]]
+id = "wrappers"
+name = "Downloaded Gradle versions"
+safety = "safe"
+impact = "Each project downloads its Gradle version again on the next build."
+paths.all = ["~/.gradle/wrapper/dists"]

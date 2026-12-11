@@ -1,0 +1,10 @@
+id = "arc"
+name = "Arc"
+category = "browser"
+
+[[targets]]
+id = "cache"
+name = "Web cache"
+safety = "safe"
+impact = "Pages load slower once while Arc rebuilds the cache. Logins, history and spaces are kept."
+paths.macos = ["~/Library/Caches/Arc"]

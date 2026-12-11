@@ -1,0 +1,10 @@
+id = "cargo"
+name = "Cargo (Rust)"
+category = "package-manager"
+
+[[targets]]
+id = "registry"
+name = "Downloaded crates"
+safety = "safe"
+impact = "Crates download again on the next build."
+paths.all = ["~/.cargo/registry/cache", "~/.cargo/registry/src", "~/.cargo/git/checkouts"]

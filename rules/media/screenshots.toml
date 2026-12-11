@@ -1,0 +1,16 @@
+id = "screenshots"
+name = "Screenshots and recordings"
+category = "media"
+
+[[targets]]
+id = "desktop"
+name = "On the Desktop, older than 30 days"
+safety = "caution"
+impact = "Screenshots and screen recordings macOS saved to your Desktop. Moved to the Trash."
+paths.macos = [
+  "~/Desktop/Screenshot *",
+  "~/Desktop/Screen Shot *",
+  "~/Desktop/Screen Recording *",
+]
+min_age_days = 30
+personal = true

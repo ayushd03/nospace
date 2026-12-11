@@ -1,0 +1,71 @@
+id = "stale-builds"
+name = "Idle project builds"
+category = "project"
+
+[[targets]]
+id = "artifacts"
+name = "Dependencies and build output"
+safety = "caution"
+impact = "Removes installed dependencies and build output from projects untouched for 30 days. Source code stays; reinstall or rebuild when you return to a project."
+paths.all = [
+  "~",
+  # Agent worktrees live in hidden folders that a home search skips.
+  "~/.t3/worktrees",
+  "~/.codex/worktrees",
+  "~/*/.worktrees",
+  "~/*/*/.worktrees",
+]
+min_age_days = 30
+
+[targets.strategy]
+kind = "project-artifacts"
+max_depth = 5
+artifacts = [
+  { dir = "node_modules", marker = "package.json" },
+  { dir = ".next", marker = "package.json" },
+  { dir = ".nuxt", marker = "package.json" },
+  { dir = ".turbo", marker = "package.json" },
+  { dir = "target", marker = "Cargo.toml" },
+  { dir = ".venv", marker = ".venv/pyvenv.cfg" },
+  { dir = "venv", marker = "venv/pyvenv.cfg" },
+  { dir = "Pods", marker = "Podfile" },
+  { dir = ".dart_tool", marker = "pubspec.yaml" },
+  { dir = ".svelte-kit", marker = "package.json" },
+  { dir = ".parcel-cache", marker = "package.json" },
+  { dir = ".angular", marker = "package.json" },
+  { dir = "coverage", marker = "package.json" },
+  { dir = ".gradle", marker = "build.gradle" },
+  { dir = ".gradle", marker = "build.gradle.kts" },
+  { dir = ".gradle", marker = "settings.gradle" },
+  { dir = ".tox", marker = "tox.ini" },
+  { dir = ".terraform", marker = ".terraform.lock.hcl" },
+  { dir = ".mypy_cache", marker = ".mypy_cache/CACHEDIR.TAG" },
+  { dir = ".pytest_cache", marker = ".pytest_cache/CACHEDIR.TAG" },
+  { dir = ".ruff_cache", marker = ".ruff_cache/CACHEDIR.TAG" },
+]
+
+[[targets]]
+id = "test-output"
+name = "Test reports and recordings"
+safety = "caution"
+impact = "Removes Playwright traces, videos, screenshots and HTML reports. The next test run recreates them."
+paths.all = [
+  "~",
+  # Agent worktrees live in hidden folders that a home search skips.
+  "~/.t3/worktrees",
+  "~/.codex/worktrees",
+  "~/*/.worktrees",
+  "~/*/*/.worktrees",
+]
+
+[targets.strategy]
+kind = "project-artifacts"
+max_depth = 6
+artifacts = [
+  { dir = "test-results", marker = "playwright.config.ts" },
+  { dir = "test-results", marker = "playwright.config.js" },
+  { dir = "test-results", marker = "playwright.config.mjs" },
+  { dir = "playwright-report", marker = "playwright.config.ts" },
+  { dir = "playwright-report", marker = "playwright.config.js" },
+  { dir = "playwright-report", marker = "playwright.config.mjs" },
+]

@@ -1,0 +1,31 @@
+id = "cursor"
+name = "Cursor"
+category = "ide"
+
+[[targets]]
+id = "caches"
+name = "Caches and logs"
+safety = "safe"
+impact = "Cursor starts slower once. Settings, extensions and chats are kept."
+paths.macos = [
+  "~/Library/Application Support/Cursor/Cache",
+  "~/Library/Application Support/Cursor/Code Cache",
+  "~/Library/Application Support/Cursor/CachedData",
+  "~/Library/Application Support/Cursor/CachedExtensionVSIXs",
+  "~/Library/Application Support/Cursor/Partitions/*/Cache",
+  "~/Library/Application Support/Cursor/logs",
+]
+paths.linux = [
+  "~/.config/Cursor/Cache",
+  "~/.config/Cursor/Code Cache",
+  "~/.config/Cursor/CachedData",
+  "~/.config/Cursor/CachedExtensionVSIXs",
+  "~/.config/Cursor/logs",
+]
+paths.windows = [
+  "${APPDATA}/Cursor/Cache",
+  "${APPDATA}/Cursor/Code Cache",
+  "${APPDATA}/Cursor/CachedData",
+  "${APPDATA}/Cursor/CachedExtensionVSIXs",
+  "${APPDATA}/Cursor/logs",
+]

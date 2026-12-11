@@ -1,0 +1,44 @@
+id = "app-caches"
+name = "Other app caches"
+category = "system"
+
+# Catch-alls: every app's cache folder that no specific rule claims. They start
+# unticked; the user can mark the ones they trust as "Always clean".
+
+[[targets]]
+id = "caches"
+name = "Caches of apps nospace has no rule for"
+safety = "caution"
+impact = "Files apps keep so they open and load faster. Apps rebuild them, but some sign you out or download things again. Quit an app before cleaning its cache."
+paths.macos = ["~/Library/Caches/*"]
+paths.linux = ["~/.cache/*"]
+fallback = true
+exclude = [
+  # macOS's own services keep state here.
+  "~/Library/Caches/com.apple.*",
+  "~/Library/Caches/.*",
+  "~/Library/Caches/AMSDataMigratorTool",
+  "~/Library/Caches/CloudKit",
+  "~/Library/Caches/FamilyCircle",
+  "~/Library/Caches/familycircled",
+  "~/Library/Caches/GameKit",
+  "~/Library/Caches/GeoServices",
+  "~/Library/Caches/Metadata",
+  "~/Library/Caches/PassKit",
+  "~/Library/Caches/SiriEntityCache",
+  "~/Library/Caches/TemporaryItems",
+  "~/Library/Caches/tvapp_bag",
+  # nospace's own window.
+  "~/Library/Caches/io.github.ayushd03.nospace",
+  "~/Library/Caches/nospace*",
+]
+
+[[targets]]
+id = "containers"
+name = "Caches of sandboxed apps"
+safety = "caution"
+impact = "Files App Store apps keep so they open and load faster. Apps rebuild them, but some sign you out or download things again. Quit an app before cleaning its cache."
+paths.macos = ["~/Library/Containers/*/Data/Library/Caches"]
+fallback = true
+needs_full_disk_access = true
+exclude = ["~/Library/Containers/com.apple.*/Data/Library/Caches"]

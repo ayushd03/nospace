@@ -1,0 +1,10 @@
+id = "macos-update"
+name = "macOS update"
+category = "system"
+
+[[targets]]
+id = "staged"
+name = "A macOS update is downloaded and waiting"
+impact = "Install it from System Settings > General > Software Update. macOS keeps two copies of system files until the update finishes."
+paths.macos = ["/System/Volumes/Preboot/*/cryptex1/proposed"]
+strategy = { kind = "report", action = "Open Software Update", link = "x-apple.systempreferences:com.apple.Software-Update-Settings.extension" }

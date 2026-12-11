@@ -1,0 +1,20 @@
+id = "unused-apps"
+name = "Apps you don't use"
+category = "app"
+
+[[targets]]
+id = "unused"
+name = "Not opened in 90 days"
+safety = "caution"
+impact = "Removes the app. Its settings stay, so reinstalling it picks up where you left off. Apps that are running, or that you installed from the App Store, are never listed."
+paths.macos = ["${APPLICATIONS}/*.app", "~/Applications/*.app"]
+min_age_days = 90
+strategy = { kind = "unused-apps" }
+
+[[targets]]
+id = "macos-installers"
+name = "macOS installers"
+safety = "caution"
+impact = "Full copies of macOS kept after an upgrade. Download one again from the App Store if you need to install macOS."
+paths.macos = ["${APPLICATIONS}/Install macOS *.app"]
+min_age_days = 7
