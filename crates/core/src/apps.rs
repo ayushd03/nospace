@@ -18,7 +18,7 @@ const OWN_ID: &str = "io.github.ayushd03.nospace";
 
 /// Apps that ship with macOS or are better handled by other rules.
 fn is_system_app(id: &str) -> bool {
-    id == "com.apple.safari" || id.starts_with("com.apple.installassistant")
+    id.starts_with("com.apple.") || id == OWN_ID
 }
 
 /// Apps from `apps` not opened, nor added, within `days`, and not running.
@@ -27,19 +27,31 @@ pub fn unused(apps: Vec<PathBuf>, days: u32) -> Vec<PathBuf> {
     if !cfg!(target_os = "macos") || apps.is_empty() {
         return Vec::new();
     }
-    let ids = bundle_ids();
-    if ids.len() < MIN_KNOWN_APPS {
+    let old = bundle_ids(&format!(
+        "{APP_QUERY} && kMDItemLastUsedDate < $time.today(-{days}) && kMDItemDateAdded < $time.today(-{days})"
+    ));
+    if old.is_empty() {
         return Vec::new();
     }
-    let recent = find(&format!(
-        "{APP_QUERY} && (kMDItemLastUsedDate >= $time.today(-{days}) || kMDItemDateAdded >= $time.today(-{days}))"
-    ));
-    let running = running_executables();
+    unused_candidates(apps, &old, running_executables())
+}
+
+fn unused_candidates(
+    apps: Vec<PathBuf>,
+    old: &HashMap<PathBuf, String>,
+    running: Option<Vec<PathBuf>>,
+) -> Vec<PathBuf> {
+    let Some(running) = running.filter(|paths| !paths.is_empty()) else {
+        return Vec::new();
+    };
     apps.into_iter()
         .filter(|app| {
-            ids.get(app).is_some_and(|id| !is_system_app(id))
-                && !recent.contains(app)
+            old.get(app).is_some_and(|id| !is_system_app(id))
                 && !running.iter().any(|exe| exe.starts_with(app))
+                && matches!(
+                    app.join("Contents/_MASReceipt/receipt").try_exists(),
+                    Ok(false)
+                )
         })
         .collect()
 }
@@ -52,7 +64,7 @@ pub fn leftovers(candidates: Vec<PathBuf>, home: &Path) -> Vec<PathBuf> {
     if !cfg!(target_os = "macos") || candidates.is_empty() {
         return Vec::new();
     }
-    let ids = bundle_ids();
+    let ids = bundle_ids(APP_QUERY);
     if ids.len() < MIN_KNOWN_APPS {
         return Vec::new();
     }
@@ -109,34 +121,31 @@ fn is_leftover(id: &str, installed_vendors: &HashSet<String>) -> bool {
 }
 
 /// Every app Spotlight knows, with its bundle id lowercased.
-fn bundle_ids() -> HashMap<PathBuf, String> {
-    let Some(out) = run("mdfind", &["-attr", ID_ATTR, APP_QUERY]) else {
+fn bundle_ids(query: &str) -> HashMap<PathBuf, String> {
+    let Some(out) = run("mdfind", &["-attr", ID_ATTR, query]) else {
         return HashMap::new();
     };
     out.lines()
         .filter_map(|line| {
             let (left, id) = line.rsplit_once(" = ")?;
             let path = left.trim_end().strip_suffix(ID_ATTR)?.trim_end();
-            (id != "(null)").then(|| (PathBuf::from(path), id.trim().to_ascii_lowercase()))
+            let id = id.trim();
+            (!id.is_empty() && id != "(null)")
+                .then(|| (PathBuf::from(path), id.to_ascii_lowercase()))
         })
         .collect()
 }
 
-fn find(query: &str) -> HashSet<PathBuf> {
-    run("mdfind", &[query])
-        .map(|out| out.lines().map(PathBuf::from).collect())
-        .unwrap_or_default()
-}
-
 /// Executables of every running process. An app with one inside is in use.
-fn running_executables() -> Vec<PathBuf> {
-    run("ps", &["-axo", "comm="])
-        .map(|out| {
-            out.lines()
-                .map(|line| Path::new(line.trim()).to_path_buf())
-                .collect()
-        })
-        .unwrap_or_default()
+fn running_executables() -> Option<Vec<PathBuf>> {
+    let output = run("ps", &["-axww", "-o", "comm="])?;
+    Some(
+        output
+            .lines()
+            .map(|line| PathBuf::from(line.trim()))
+            .filter(|path| path.is_absolute())
+            .collect(),
+    )
 }
 
 fn run(program: &str, args: &[&str]) -> Option<String> {
@@ -149,6 +158,24 @@ fn run(program: &str, args: &[&str]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unused_requires_positive_evidence_and_no_store_receipt() {
+        let home = tempfile::tempdir().unwrap();
+        let app = home.path().join("Example.app");
+        let candidates = vec![app.clone(), home.path().join("Unknown.app")];
+        let old = HashMap::from([(app.clone(), "org.example.tool".into())]);
+        let check = |running| unused_candidates(candidates.clone(), &old, running);
+        assert!(check(None).is_empty());
+        assert!(check(Some(Vec::new())).is_empty());
+        assert!(check(Some(vec![app.join("Contents/MacOS/Example")])).is_empty());
+        let other = Some(vec![PathBuf::from("/bin/sh")]);
+        assert_eq!(check(other.clone()), vec![app.clone()]);
+        let receipts = app.join("Contents/_MASReceipt");
+        std::fs::create_dir_all(&receipts).unwrap();
+        std::fs::write(receipts.join("receipt"), b"receipt").unwrap();
+        assert!(check(other).is_empty());
+    }
 
     #[test]
     fn reads_bundle_ids_from_library_names() {

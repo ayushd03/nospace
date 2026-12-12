@@ -5,7 +5,8 @@ category = "dev-tool"
 [[targets]]
 id = "test-runs"
 name = "Old test recordings"
-safety = "safe"
-impact = "Removes screenshots and logs from test runs older than a week."
+safety = "caution"
+personal = true
+impact = "Moves screenshots and logs from test runs older than a week to the Trash."
 paths.all = ["~/.maestro/tests/*"]
 min_age_days = 7

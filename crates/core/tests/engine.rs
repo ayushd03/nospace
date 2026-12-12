@@ -1,6 +1,9 @@
 //! Scan and clean against a throwaway home folder.
 
-use nospace_core::{clean, scan, Choices, Env, Mode, Os, Registry, Safety, Selection};
+use nospace_core::{
+    clean, clean_bulk, clean_reviewed, scan, Choices, Env, Mode, Os, Registry, Safety, Selection,
+};
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -245,6 +248,24 @@ fn git_worktrees_are_removed_only_when_clean() {
     assert!(outcomes[1].error.is_some());
     assert!(!clean_tree.exists());
     assert!(dirty_tree.join("unsaved.txt").exists());
+}
+
+#[test]
+fn artifact_search_skips_unverifiable_repositories_and_finds_nested_projects() {
+    let home = TempDir::new().unwrap();
+    let env = Env::new(Os::Linux, home.path());
+    let root = home.path();
+    write(&root.join("broken/Cargo.toml"));
+    write(&root.join("broken/target/debug/app"));
+    fs::write(root.join("broken/.git"), "gitdir: missing").unwrap();
+    write(&root.join("nested/Cargo.toml"));
+    write(&root.join("nested/target/.git/config"));
+    let project = root.join("target/example");
+    write(&project.join("Cargo.toml"));
+    write(&project.join("target/debug/app"));
+    let extra = r#"strategy = { kind = "project-artifacts", artifacts = [{ dir = "target", marker = "Cargo.toml" }] }"#;
+    let registry = registry(&target("builds", "~", extra));
+    assert_eq!(found(&registry, &env), vec![project.join("target")]);
 }
 
 #[test]
@@ -512,4 +533,327 @@ fn bench_size_and_delete() {
     );
     println!("clean 20k files: {:?}", start.elapsed());
     assert!(outcomes.iter().all(|outcome| outcome.error.is_none()));
+}
+
+#[test]
+fn absolute_patterns_resolve() {
+    // Report targets such as the staged macOS update live outside home.
+    let home = TempDir::new().unwrap();
+    let outside = TempDir::new().unwrap();
+    let file = outside.path().join("update.dmg");
+    write(&file);
+    let env = Env::new(Os::Linux, home.path());
+    let pattern = format!("{}/*.dmg", outside.path().display());
+    assert_eq!(env.resolve(&[pattern]), vec![file]);
+}
+
+#[test]
+fn show_recent_labels_instead_of_hiding() {
+    let home = TempDir::new().unwrap();
+    let env = Env::new(Os::Linux, home.path());
+    write(&home.path().join("code/app/Cargo.toml"));
+    write(&home.path().join("code/app/target/debug/app"));
+    let registry = registry(&target(
+        "builds",
+        "~",
+        "min_age_days = 30\nshow_recent = true\n[targets.strategy]\nkind = \"project-artifacts\"\nartifacts = [{ dir = \"target\", marker = \"Cargo.toml\" }]",
+    ));
+    let mut report = scan(&registry, &env, &|_| {});
+    let item = &report.rules[0].targets[0].items[0];
+    assert_eq!(item.path, home.path().join("code/app/target"));
+    assert!(item.recent && item.modified.is_some());
+    // The target says "safe", but an active project is never preselected.
+    assert_eq!(item.safety, Safety::Caution);
+
+    // Nor does "always clean" make it safe for unattended cleaning.
+    let mut choices = Choices::default();
+    choices.always.insert("demo/builds".into(), String::new());
+    report.apply(&choices);
+    assert!(report.selections(Safety::Safe).is_empty());
+    // And bulk cleaning of everything to review, as `clean --include-caution` does, skips it.
+    assert!(report.selections(Safety::Caution).is_empty());
+
+    // It can still be cleaned when the user ticks it.
+    let selections = select("builds", vec![item_path(&report)]);
+    let outcomes = clean(&registry, &env, &selections, Mode::Delete, &|_| {});
+    assert!(outcomes[0].error.is_none(), "{outcomes:?}");
+}
+
+fn item_path(report: &nospace_core::Report) -> PathBuf {
+    report.rules[0].targets[0].items[0].path.clone()
+}
+
+#[test]
+fn bulk_clean_rechecks_when_an_item_becomes_active() {
+    let home = TempDir::new().unwrap();
+    let env = Env::new(Os::Linux, home.path());
+    let cache = home.path().join("cache");
+    write(&cache);
+    fs::File::open(&cache)
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(2 * 86_400))
+        .unwrap();
+    let registry = registry(&target(
+        "cache",
+        "~/cache",
+        "min_age_days = 1\nshow_recent = true",
+    ));
+    let stale = scan(&registry, &env, &|_| {}).selections(Safety::Safe);
+    assert_eq!(stale[0].paths, vec![cache.clone()]);
+
+    write(&cache);
+    for level in [Safety::Safe, Safety::Caution] {
+        let outcomes = clean_bulk(&registry, &env, &stale, Mode::Delete, level, &|_| {});
+        assert!(outcomes[0]
+            .error
+            .as_deref()
+            .unwrap()
+            .contains("recently active"));
+        assert!(cache.exists());
+    }
+    let outcome = clean_reviewed(
+        &registry,
+        &env,
+        &stale,
+        &HashSet::new(),
+        Mode::Delete,
+        &|_| {},
+    );
+    assert!(outcome[0]
+        .error
+        .as_deref()
+        .unwrap()
+        .contains("recently active"));
+    assert!(cache.exists());
+    let outcome = clean_reviewed(
+        &registry,
+        &env,
+        &stale,
+        &HashSet::from([cache.clone()]),
+        Mode::Delete,
+        &|_| {},
+    );
+    assert!(outcome[0].error.is_none());
+    assert!(!cache.exists());
+}
+
+#[test]
+fn never_clean_guards_overlapping_rules_and_disk_map_entries() {
+    let home = TempDir::new().unwrap();
+    let env = Env::new(Os::Linux, home.path());
+    let parent = home.path().join("project");
+    let keep = parent.join("keep");
+    let child = keep.join("file");
+    write(&child);
+    let rules = registry(
+        &(target("parent", "~/project", "")
+            + &target("keep", "~/project/keep", "min_age_days = 90")
+            + &target("child", "~/project/keep/file", "")),
+    );
+    for key in [keep.display().to_string(), "demo/keep".into()] {
+        let mut choices = Choices::default();
+        choices.never.insert(key, "Keep".into());
+        let registry = rules.with_folders(&env, &choices);
+        assert!(found(&registry, &env).is_empty());
+        for (target, path) in [("parent", &parent), ("child", &child)] {
+            let outcomes = clean(
+                &registry,
+                &env,
+                &select(target, vec![path.clone()]),
+                Mode::Delete,
+                &|_| {},
+            );
+            assert!(outcomes[0].error.is_some(), "{outcomes:?}");
+        }
+        let map = nospace_core::map::breakdown(&registry, &env, Some(home.path())).unwrap();
+        assert!(
+            !map.entries
+                .iter()
+                .find(|entry| entry.path == parent)
+                .unwrap()
+                .deletable
+        );
+        assert!(child.exists());
+    }
+}
+
+#[test]
+#[cfg(unix)]
+fn recent_render_in_an_old_tree_blocks_bulk_removal() {
+    use std::time::{Duration, SystemTime};
+    let home = TempDir::new().unwrap();
+    let env = Env::new(Os::Linux, home.path());
+    let folder = home.path().join("output");
+    let render = folder.join("episode/final/movie.mp4");
+    write(&render);
+    let old = SystemTime::now() - Duration::from_secs(10 * 86_400);
+    for path in render.ancestors().take(4) {
+        fs::File::open(path).unwrap().set_modified(old).unwrap();
+    }
+    let registry = registry(&target(
+        "renders",
+        "~/output",
+        "min_age_days = 2\nshow_recent = true",
+    ));
+    let before = scan(&registry, &env, &|_| {}).selections(Safety::Safe);
+    assert_eq!(before.len(), 1);
+    write(&render);
+    assert!(scan(&registry, &env, &|_| {})
+        .selections(Safety::Safe)
+        .is_empty());
+    let outcomes = nospace_core::clean_bulk(
+        &registry,
+        &env,
+        &before,
+        Mode::Delete,
+        Safety::Safe,
+        &|_| {},
+    );
+    assert!(outcomes[0].error.is_some());
+    assert!(render.is_file());
+}
+
+#[test]
+fn tracked_folders_offer_their_contents() {
+    let home = TempDir::new().unwrap();
+    let env = Env::new(Os::Linux, home.path());
+    let renders = home.path().join("videos/renders");
+    write(&renders.join("episode-1.mp4"));
+    let mut choices = Choices::default();
+    choices
+        .folders
+        .insert(renders.display().to_string(), "renders".into());
+    choices.folders.insert("/etc".into(), "etc".into());
+    let registry = Registry::builtin().unwrap().with_folders(&env, &choices);
+    assert_eq!(registry.warnings.len(), 1, "{:?}", registry.warnings);
+
+    let report = scan(&registry, &env, &|_| {});
+    let rule = report
+        .rules
+        .iter()
+        .find(|rule| rule.id == "tracked-folders")
+        .expect("tracked folder scanned");
+    let item = &rule.targets[0].items[0];
+    assert_eq!(item.path, renders.join("episode-1.mp4"));
+    // Written just now, so marked active.
+    assert!(item.recent);
+}
+
+#[cfg(unix)]
+#[test]
+fn tracking_refuses_protected_folders_and_aliases() {
+    use std::os::unix::fs::symlink;
+
+    let fixtures = TempDir::new().unwrap();
+    let home = fixtures.path().join("home");
+    let env = Env::new(Os::Linux, &home);
+    let outside = fixtures.path().join("outside");
+    let caches = home.join("Library/Caches");
+    let library = home.join("data/managed");
+    let project = home.join("projects/work");
+    for path in [&outside, &caches, &project, &library.join("inner")] {
+        fs::create_dir_all(path).unwrap();
+    }
+    symlink(&outside, home.join("external")).unwrap();
+    symlink(home.join("projects"), home.join("alias")).unwrap();
+    let rules = registry(&target(
+        "managed",
+        "~/data/managed",
+        r#"strategy = { kind = "report" }"#,
+    ));
+    let mut choices = Choices::default();
+    for path in [
+        caches,
+        library.join("inner"),
+        library,
+        home.join("external"),
+        home.join("alias/work"),
+        home.join("../outside"),
+    ] {
+        choices
+            .folders
+            .insert(path.display().to_string(), "folder".into());
+    }
+    choices
+        .folders
+        .insert(project.display().to_string(), "project".into());
+    let registry = rules.with_folders(&env, &choices);
+    assert_eq!(registry.warnings.len(), 6, "{:?}", registry.warnings);
+    let tracked = registry
+        .rules()
+        .iter()
+        .find(|rule| rule.id == "tracked-folders")
+        .unwrap();
+    assert_eq!(tracked.targets.len(), 1);
+    assert_eq!(tracked.targets[0].name, "project");
+}
+
+#[test]
+fn map_streams_volume_roots_but_not_individual_files() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let home = TempDir::new().unwrap();
+    let env = Env::new(Os::Windows, home.path());
+    let registry = Registry::default();
+    write(&home.path().join("one"));
+    write(&home.path().join("two"));
+    let calls = AtomicUsize::new(0);
+    let count = |entry: &nospace_core::map::Entry| {
+        assert_eq!(entry.path, env.home);
+        calls.fetch_add(1, Ordering::Relaxed);
+    };
+    let roots = nospace_core::map::breakdown_with_progress(&registry, &env, None, &count).unwrap();
+    assert_eq!(roots.entries.len(), 1);
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+    let files =
+        nospace_core::map::breakdown_with_progress(&registry, &env, Some(home.path()), &count)
+            .unwrap();
+    assert_eq!(files.entries.len(), 2);
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn map_measures_children_largest_first() {
+    let home = TempDir::new().unwrap();
+    let env = Env::new(Os::Linux, home.path());
+    write(&home.path().join("big/a"));
+    write(&home.path().join("big/b"));
+    write(&home.path().join("small"));
+    let entries = nospace_core::map::breakdown(&Registry::default(), &env, Some(home.path()))
+        .unwrap()
+        .entries;
+    assert_eq!(entries[0].path, home.path().join("big"));
+    assert!(entries[0].is_dir && entries[0].trackable && entries[0].deletable);
+    assert!(entries[0].size > entries[1].size);
+    assert!(!entries[1].trackable, "a file cannot be tracked");
+}
+
+#[test]
+fn map_distinguishes_unreadable_paths_from_empty_folders() {
+    let home = TempDir::new().unwrap();
+    let env = Env::new(Os::Linux, home.path());
+    let registry = Registry::default();
+    let empty = nospace_core::map::breakdown(&registry, &env, Some(home.path())).unwrap();
+    assert!(empty.entries.is_empty() && !empty.incomplete);
+    let removed = home.path().join("missing");
+    assert!(nospace_core::map::breakdown(&registry, &env, Some(&removed)).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn map_counts_hard_links_across_sibling_folders_once() {
+    let home = TempDir::new().unwrap();
+    let env = Env::new(Os::Linux, home.path());
+    let original = home.path().join("a/file");
+    let duplicate = home.path().join("b/copy");
+    write(&original);
+    fs::create_dir(duplicate.parent().unwrap()).unwrap();
+    fs::hard_link(&original, &duplicate).unwrap();
+    let result =
+        nospace_core::map::breakdown(&Registry::default(), &env, Some(home.path())).unwrap();
+    let previous_total = nospace_core::size_of(&home.path().join("a"))
+        + nospace_core::size_of(&home.path().join("b"));
+    assert_eq!(
+        result.entries.iter().map(|entry| entry.size).sum::<u64>(),
+        previous_total - nospace_core::size_of(&original),
+    );
 }

@@ -9,9 +9,11 @@ mod settings;
 mod tray;
 
 use history::{Baseline, Growth};
+use nospace_core::map::{self, Breakdown};
 use nospace_core::{Choices, DiskInfo, Env, Mode, Outcome, Registry, Report, Selection};
 use serde::Serialize;
 use settings::Settings;
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::AtomicBool;
@@ -24,10 +26,12 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 const BACKGROUND_FLAG: &str = "--background";
 
 pub struct Core {
-    pub registry: Registry,
+    /// Built-in and user rule files. Use `registry()`, which adds tracked folders.
+    rules: Registry,
     pub env: Env,
     settings: Mutex<Settings>,
     choices: Mutex<Choices>,
+    choices_error: Option<String>,
     latest: Mutex<Option<Scanned>>,
     /// The latest report before the user's choices were applied, so a new
     /// choice takes effect without scanning again.
@@ -60,12 +64,24 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Core {
+    fn ensure_choices(&self) -> Result<(), String> {
+        match &self.choices_error {
+            Some(error) => Err(error.clone()),
+            None => Ok(()),
+        }
+    }
+
     pub fn settings(&self) -> Settings {
         lock(&self.settings).clone()
     }
 
     pub fn latest(&self) -> Option<Scanned> {
         lock(&self.latest).clone()
+    }
+
+    /// The rules plus the folders the user tracks, as they are right now.
+    pub fn registry(&self) -> Registry {
+        self.rules.with_folders(&self.env, &lock(&self.choices))
     }
 
     pub fn forget_baseline(&self) {
@@ -87,7 +103,7 @@ pub fn run_scan(app: &AppHandle, with_progress: bool) -> Scanned {
         let _one_at_a_time = lock(&core.scanning);
         // Full Disk Access may have been granted since the last scan.
         let env = core.env.refreshed();
-        let raw = nospace_core::scan(&core.registry, &env, &|progress| {
+        let raw = nospace_core::scan(&core.registry(), &env, &|progress| {
             if with_progress {
                 let _ = app.emit("scan-progress", progress);
             }
@@ -97,14 +113,15 @@ pub fn run_scan(app: &AppHandle, with_progress: bool) -> Scanned {
         *lock(&core.raw) = Some(raw);
         let at = now_ms();
         let (growth, growth_since) = lock(&core.baseline).compare(&report, at);
-        Scanned {
+        let scanned = Scanned {
             report,
             at,
             growth,
             growth_since,
-        }
+        };
+        *lock(&core.latest) = Some(scanned.clone());
+        scanned
     };
-    *lock(&core.latest) = Some(scanned.clone());
     tray::refresh(app);
     scanned
 }
@@ -126,7 +143,7 @@ fn disk_info(core: Shared<'_>) -> Result<DiskInfo, String> {
 
 #[tauri::command]
 fn rule_warnings(core: Shared<'_>) -> Vec<String> {
-    core.registry.warnings.clone()
+    core.registry().warnings
 }
 
 /// The most recent scan, if there is one, so the window can open instantly.
@@ -137,6 +154,7 @@ fn last_scan(core: Shared<'_>) -> Option<Scanned> {
 
 #[tauri::command]
 async fn scan(app: AppHandle) -> Result<Scanned, String> {
+    app.state::<Arc<Core>>().ensure_choices()?;
     tauri::async_runtime::spawn_blocking(move || run_scan(&app, true))
         .await
         .map_err(|e| e.to_string())
@@ -147,14 +165,23 @@ async fn clean(
     app: AppHandle,
     core: Shared<'_>,
     selections: Vec<Selection>,
+    active_paths: HashSet<PathBuf>,
     mode: Mode,
 ) -> Result<Vec<Outcome>, String> {
+    core.ensure_choices()?;
     let core = Arc::clone(&core);
     tauri::async_runtime::spawn_blocking(move || {
-        let outcomes =
-            nospace_core::clean(&core.registry, &core.env, &selections, mode, &|progress| {
+        let _one_at_a_time = lock(&core.scanning);
+        let outcomes = nospace_core::clean_reviewed(
+            &core.registry(),
+            &core.env.refreshed(),
+            &selections,
+            &active_paths,
+            mode,
+            &|progress| {
                 let _ = app.emit("clean-progress", progress);
-            });
+            },
+        );
         core.forget_baseline();
         outcomes
     })
@@ -169,26 +196,35 @@ fn get_choices(core: Shared<'_>) -> Choices {
 
 /// Saves the user's choices and returns the latest scan with them applied.
 #[tauri::command]
-fn set_choices(
+async fn set_choices(
     app: AppHandle,
     core: Shared<'_>,
     choices: Choices,
 ) -> Result<Option<Scanned>, String> {
-    choices
-        .save()
-        .map_err(|e| format!("could not save your choice: {e}"))?;
-    *lock(&core.choices) = choices.clone();
-    let raw = lock(&core.raw).clone();
-    let scanned = lock(&core.latest)
-        .as_mut()
-        .zip(raw)
-        .map(|(latest, mut report)| {
-            report.apply(&choices);
-            latest.report = report;
-            latest.clone()
-        });
-    tray::refresh(&app);
-    Ok(scanned)
+    core.ensure_choices()?;
+    let core = Arc::clone(&core);
+    tauri::async_runtime::spawn_blocking(move || {
+        let scanned = {
+            let _one_at_a_time = lock(&core.scanning);
+            choices
+                .save()
+                .map_err(|e| format!("could not save your choice: {e}"))?;
+            *lock(&core.choices) = choices.clone();
+            let raw = lock(&core.raw).clone();
+            lock(&core.latest)
+                .as_mut()
+                .zip(raw)
+                .map(|(latest, mut report)| {
+                    report.apply(&choices);
+                    latest.report = report;
+                    latest.clone()
+                })
+        };
+        tray::refresh(&app);
+        Ok(scanned)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -214,6 +250,40 @@ fn set_settings(app: AppHandle, core: Shared<'_>, settings: Settings) -> Result<
     *lock(&core.settings) = settings.clone();
     tray::refresh(&app);
     Ok(settings)
+}
+
+/// What is inside `path`, or the top of the disk when there is no path,
+/// measured largest first. Read-only.
+#[tauri::command]
+async fn breakdown(
+    core: Shared<'_>,
+    path: Option<PathBuf>,
+    on_root: tauri::ipc::Channel<map::Entry>,
+) -> Result<Breakdown, String> {
+    let core = Arc::clone(&core);
+    tauri::async_runtime::spawn_blocking(move || {
+        map::breakdown_with_progress(&core.registry(), &core.env, path.as_deref(), &|entry| {
+            let _ = on_root.send(entry.clone());
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Moves one path from the disk map to the trash. The core refuses anything
+/// outside the places cleaning may touch.
+#[tauri::command]
+async fn trash(core: Shared<'_>, path: PathBuf) -> Result<(), String> {
+    core.ensure_choices()?;
+    let core = Arc::clone(&core);
+    tauri::async_runtime::spawn_blocking(move || {
+        let _one_at_a_time = lock(&core.scanning);
+        nospace_core::trash(&core.registry(), &core.env, &path)?;
+        core.forget_baseline();
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Shows a path in the system file manager. Read-only.
@@ -252,11 +322,21 @@ fn open_settings(link: String) -> Result<(), String> {
 }
 
 fn main() {
+    let (choices, choices_error) = match Choices::load() {
+        Ok(choices) => (choices, None),
+        Err(error) => (
+            Choices::default(),
+            Some(format!(
+                "Cleanup paused: could not read your choices. Repair the file and restart nospace. {error}"
+            )),
+        ),
+    };
     let core = Arc::new(Core {
-        registry: Registry::load().expect("built-in rules are validated by tests"),
+        rules: Registry::load().expect("built-in rules are validated by tests"),
         env: Env::current().expect("home folder not found"),
         settings: Mutex::new(Settings::load()),
-        choices: Mutex::new(Choices::load()),
+        choices: Mutex::new(choices),
+        choices_error,
         latest: Mutex::new(None),
         raw: Mutex::new(None),
         baseline: Mutex::new(Baseline::load()),
@@ -286,7 +366,9 @@ fn main() {
             get_settings,
             set_settings,
             reveal,
-            open_settings
+            open_settings,
+            breakdown,
+            trash
         ])
         .setup(|app| {
             let handle = app.handle().clone();

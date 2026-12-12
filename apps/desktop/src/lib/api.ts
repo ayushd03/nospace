@@ -1,11 +1,13 @@
 // The only module that talks to the Rust side.
 
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
   Choices,
+  Breakdown,
   CleanProgress,
   DiskInfo,
+  Entry,
   Mode,
   Outcome,
   Progress,
@@ -32,12 +34,13 @@ export async function scan(onProgress: (progress: Progress) => void): Promise<Sc
 
 export async function clean(
   selections: Selection[],
+  activePaths: string[],
   mode: Mode,
   onProgress: (progress: CleanProgress) => void,
 ): Promise<Outcome[]> {
   const stop = await listen<CleanProgress>("clean-progress", (event) => onProgress(event.payload));
   try {
-    return await invoke<Outcome[]>("clean", { selections, mode });
+    return await invoke<Outcome[]>("clean", { selections, activePaths, mode });
   } finally {
     stop();
   }
@@ -61,3 +64,13 @@ export const reveal = (path: string) => invoke<void>("reveal", { path });
 
 /** Opens the System Settings pane an advice entry points to. */
 export const openSettings = (link: string) => invoke<void>("open_settings", { link });
+
+/** Measures the contents of a folder, or the top of the disk for `null`. */
+export function breakdown(path: string | null, update: (entry: Entry) => void) {
+  const onRoot = new Channel<Entry>();
+  onRoot.onmessage = update;
+  return invoke<Breakdown>("breakdown", { path, onRoot });
+}
+
+/** Moves one path from the disk map to the Trash. */
+export const trash = (path: string) => invoke<void>("trash", { path });

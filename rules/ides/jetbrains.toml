@@ -5,8 +5,9 @@ category = "ide"
 [[targets]]
 id = "caches"
 name = "Indexes and caches"
-safety = "safe"
-impact = "Each IDE re-indexes your projects on the next launch. Settings and projects are kept."
+safety = "caution"
+personal = true
+impact = "Moves IDE caches to the Trash. This may include local edit history. Each IDE re-indexes projects on the next launch."
 paths.macos = ["~/Library/Caches/JetBrains"]
 paths.linux = ["~/.cache/JetBrains"]
 paths.windows = ["${LOCALAPPDATA}/JetBrains/*/caches"]

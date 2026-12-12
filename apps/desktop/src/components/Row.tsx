@@ -1,6 +1,6 @@
 import { createContext, memo, useContext, useState } from "react";
 import * as api from "../lib/api";
-import { formatSize, plural, splitPath } from "../lib/format";
+import { ago, formatSize, plural, splitPath } from "../lib/format";
 import {
   type CheckState,
   itemKey,
@@ -8,6 +8,7 @@ import {
   type Row as RowData,
   type Selected,
 } from "../lib/selection";
+import { useNow } from "../lib/useNow";
 import { Check } from "./Check";
 import { ChoiceMenu } from "./ChoiceMenu";
 import { Glyph, Icon } from "./Icon";
@@ -28,15 +29,16 @@ interface Props {
 
 export const Row = memo(function Row({ row, state, growth, disabled, onToggle }: Props) {
   const [open, setOpen] = useState(false);
-  const { rule, target, keys } = row;
+  const { rule, target, keys, idleKeys } = row;
+  const active = keys.length - idleKeys.length;
   return (
     <li className={`row ${open ? "open" : ""}`}>
       <div className="row-head" onClick={() => setOpen(!open)}>
         <Check
           state={state}
           label={`${rule.name}, ${target.name}`}
-          disabled={disabled}
-          onToggle={() => onToggle(keys)}
+          disabled={disabled || idleKeys.length === 0}
+          onToggle={() => onToggle(idleKeys)}
         />
         <span className="glyph">
           <Glyph id={rule.id} category={rule.category} />
@@ -45,6 +47,11 @@ export const Row = memo(function Row({ row, state, growth, disabled, onToggle }:
           <span className="row-name">{rule.name}</span>
           <span className="row-what">{target.name}</span>
         </span>
+        {active > 0 && (
+          <span className="active-count" title="Worked on recently. Never ticked for you">
+            {active} active
+          </span>
+        )}
         {growth > 0 && (
           <span className="grew" title="Growth since the earlier scan">
             <Icon name="up" size={11} />
@@ -57,6 +64,7 @@ export const Row = memo(function Row({ row, state, growth, disabled, onToggle }:
           label={`${rule.name} · ${target.name}`}
           itemKeys={keys}
           safe={target.items.every((item) => item.safety === "safe")}
+          canAlwaysClean={idleKeys.length > 0}
           disabled={disabled}
         />
         <button className="twist" aria-expanded={open} aria-label="Show locations">
@@ -70,13 +78,15 @@ export const Row = memo(function Row({ row, state, growth, disabled, onToggle }:
 
 function Items({ row, disabled, onToggle }: Pick<Props, "row" | "disabled" | "onToggle">) {
   const selected = useContext(SelectionContext);
+  const now = useNow();
+  const [limit, setLimit] = useState(MAX_ITEMS);
   const { rule, target } = row;
-  const hidden = target.items.length - MAX_ITEMS;
+  const hidden = target.items.length - limit;
   return (
     <div className="items">
       <p className="impact">{target.impact}</p>
       <ul>
-        {target.items.slice(0, MAX_ITEMS).map((item) => {
+        {target.items.slice(0, limit).map((item) => {
           const key = itemKey(rule.id, target.id, item.path);
           const [folder, name] = splitPath(item.path);
           return (
@@ -91,12 +101,20 @@ function Items({ row, disabled, onToggle }: Pick<Props, "row" | "disabled" | "on
                 <span className="item-name">{name}</span>
                 <span className="item-folder">{folder}</span>
               </span>
+              {item.recent ? (
+                <span className="item-age active" title="Worked on recently. Never ticked for you">
+                  active · {item.modified ? ago(item.modified, now) : "now"}
+                </span>
+              ) : (
+                item.modified && <span className="item-age">{ago(item.modified, now)}</span>
+              )}
               <span className="item-size">{formatSize(item.size)}</span>
               <ChoiceMenu
                 choiceKey={item.path}
                 label={`${rule.name} · ${name}`}
                 itemKeys={[key]}
                 safe={item.safety === "safe"}
+                canAlwaysClean={!item.recent}
                 disabled={disabled}
               />
               <button
@@ -112,7 +130,9 @@ function Items({ row, disabled, onToggle }: Pick<Props, "row" | "disabled" | "on
         })}
       </ul>
       {hidden > 0 && (
-        <p className="more">and {plural(hidden, "smaller location")}, included when ticked above</p>
+        <button className="link more" onClick={() => setLimit(limit + MAX_ITEMS)}>
+          Show {plural(Math.min(hidden, MAX_ITEMS), "more location")}
+        </button>
       )}
     </div>
   );

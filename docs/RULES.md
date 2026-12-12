@@ -25,6 +25,7 @@ A target is one thing the user can tick, such as "Download cache".
 | `exclude` | no | Patterns, in the same form as `paths`, for matches to leave out. |
 | `strategy` | no | How matches become removable items. Default `{ kind = "remove" }`. |
 | `min_age_days` | no | Only offer items last modified at least this long ago. For `unused-apps`, how long an app must have gone unopened. Default `0`. |
+| `show_recent` | no | Show recent items as active. Check the newest modification in the item's tree and, for project artifacts, the project and its direct children. Incomplete measurements count as active. Only an individual selection can include an active item. Not for `unused-apps`. Default `false`. |
 | `fallback` | no | A catch-all, such as "every folder in `~/Library/Caches`". It only reports what no other rule reports, so a specific rule always wins. Default `false`. |
 | `needs_full_disk_access` | no | macOS hides these paths until the user allows Full Disk Access. Without it the target is skipped and named in one "Needs you" entry. Default `false`. |
 | `personal` | no | The user's own files, such as downloads, recordings or backups. Always moved to the Trash, whatever the delete mode. Default `false`. |
@@ -60,10 +61,10 @@ paths.windows = ["${LOCALAPPDATA}/pip/Cache"]
 | `remove` | none | Every match is removable. |
 | `git-worktrees` | none | Keeps only matches that are linked git worktrees with no uncommitted changes. Removal goes through `git worktree remove`. |
 | `keep-newest` | `keep` | Offers every match except the `keep` most recently modified. For versioned installs. |
-| `project-artifacts` | `artifacts`, `max_depth` | Treats matches as folders to search. Finds each artifact `dir` whose project contains the `marker` file, skips projects touched within `min_age_days`, and skips folders that contain git-tracked files. List a `dir` more than once to accept several markers. |
+| `project-artifacts` | `artifacts`, `max_depth` | Treats matches as folders to search. Finds each artifact `dir` whose project contains the `marker` file, skips projects touched within `min_age_days` (or marks them active with `show_recent`), and skips folders that contain git-tracked files. List a `dir` more than once to accept several markers. |
 | `large-files` | `min_size_mb`, `max_depth` | Treats matches as folders to search. Offers single files of at least `min_size_mb` (minimum 10). Always removed to the trash. |
-| `report` | `action`, `link` | Read-only. Matches are measured and shown under "Needs you" when they reach 1 GB, never removed. `action` is the button label and `link` an `x-apple.systempreferences:` URL; give both or neither. |
-| `unused-apps` | none | Matches are `.app` bundles. Offers apps that Spotlight says were last opened, and added, more than `min_age_days` ago (minimum 30), that are not running and are not part of macOS. macOS only. |
+| `report` | `action`, `link`, `hide_size` | Read-only. Matches qualify for "Needs you" at 1 GB. Set `hide_size = true` when measured allocation is misleading, for example for shared APFS blocks. Give both an `action` label and an `x-apple.systempreferences:` link, or omit both. |
+| `unused-apps` | none | Requires positive Spotlight evidence that both the last opening and date added are older than `min_age_days` (minimum 30). Skips running apps, Apple apps and bundles with an App Store receipt. If process discovery fails, nothing qualifies. macOS only. |
 | `app-leftovers` | none | Matches are folders named after a bundle id, such as `com.example.App`. Offers those whose app, and every other app from the same vendor, is gone, and that still have a preferences file. macOS only. |
 
 ```toml

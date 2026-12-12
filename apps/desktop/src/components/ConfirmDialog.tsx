@@ -17,8 +17,8 @@ interface Props {
 }
 
 const MODES: { mode: Mode; label: string; hint: string }[] = [
-  { mode: "delete", label: "Delete", hint: "Frees the space now. This cannot be undone." },
-  { mode: "trash", label: "Move to Trash", hint: "Recoverable. Space is freed when you empty the Trash." },
+  { mode: "delete", label: "Delete", hint: "Permanently removes eligible items. Personal files go to the Trash." },
+  { mode: "trash", label: "Move to Trash", hint: "Empty the Trash to recover space. Existing Trash items and Git worktrees are deleted." },
 ];
 
 /** The one confirmation before anything is removed. */
@@ -26,11 +26,10 @@ export function ConfirmDialog({ parts, mode, onMode, onCancel, onConfirm }: Prop
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onCancel();
-      if (event.key === "Enter") onConfirm();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel, onConfirm]);
+  }, [onCancel]);
 
   const shown = parts.filter((part) => part.count > 0);
   const total = shown.reduce((sum, part) => sum + part.size, 0);
@@ -68,7 +67,7 @@ export function ConfirmDialog({ parts, mode, onMode, onCancel, onConfirm }: Prop
         </div>
         <p className="hint">{MODES.find((option) => option.mode === mode)?.hint}</p>
         <div className="dialog-actions">
-          <button className="button" onClick={onCancel}>
+          <button className="button" autoFocus onClick={onCancel}>
             Cancel
           </button>
           <button className="button primary" onClick={onConfirm}>

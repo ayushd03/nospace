@@ -38,10 +38,13 @@ nospace knows where 91 apps and tools keep data you can get back, sorts what it 
 | | |
 |---|---|
 | **Three lanes, one screen** | **Safe to clean** is ticked for you: caches that rebuild themselves. **Review first** is yours to decide: old backups, apps you don't use, leftovers, large old files, models. **Needs you** is space only you or macOS can release, such as a big Photos library or a downloaded macOS update, with a button that takes you there. |
-| **It learns what you trust** | Mark anything "Always clean" and it moves to the safe lane on every scan. Mark it "Never clean" and it stops showing up. Both are in Settings, where you can undo them. |
+| **It learns what you trust** | Mark items "Always clean" and they move to the safe lane when inactive. "Never clean" also protects them from overlapping cleanup rules and the disk map. Manage your choices in Settings. |
+| **Active work, shown but never ticked** | Build folders, Claude Code scratch files and large files you touched recently are listed with an "active" label and how long ago you used them. They are never ticked for you or cleaned unattended, so you can clear a project's `target` the moment you are done with it instead of waiting 30 days. |
+| **A disk map** | Browse readable folders on your home volume by size. Each folder shows how much inactive space nospace already offers inside it. Move eligible files and folders to the Trash directly. |
+| **Folders you track** | Pin an eligible folder in your home directory, such as your video renders. Its contents appear after each scan and go to the Trash when cleaned. |
 | **Apps you never open** | Spotlight knows when you last opened each app. Apps unused for 90 days are listed, never the ones running or installed by macOS or the App Store. |
 | **Leftovers of removed apps** | Settings, caches and sandboxes whose app is gone, matched by bundle id against every installed app. |
-| **A bar that answers "what do I get back?"** | Tick anything and the storage bar and the "after cleaning" figure update at once. |
+| **A storage bar** | See measured free space and how much disk space the selected items occupy. |
 | **A watch from the menu bar** | Set an alert level. nospace tells you when free space drops below it, or falls by 5 GB within ten minutes, and names what grew. |
 | **One-click cleanup** | "Clean Safe Items" in the menu bar clears rebuildable caches without opening the window. It can also run by itself when space is low. |
 | **Small and private** | A native app of about 5 MB per architecture, with a Rust engine. A full scan takes a few seconds. No telemetry, no network access, no account. |
@@ -82,15 +85,16 @@ npm run tauri build    # build it into target/release/bundle
 
 ## How it keeps your data safe
 
-- **Scanning never deletes.** Nothing is removed until you confirm.
+- **Scanning never deletes.** Manual cleanup asks for confirmation. Menu-bar cleanup and optional low-space automation use the safe lane, including your Always clean choices.
+- **Saved exclusions survive interrupted writes.** If nospace cannot read an existing `choices.json`, it pauses cleanup. Repair or restore that file and restart nospace.
 - **Two safety levels.** `safe` items rebuild on their own and start ticked. `caution` items start unticked and say what you would lose. Only your own "Always clean" choice moves something into the safe lane.
 - **Rules cannot reach outside known locations.** A rule may only name paths under your home folder, a temporary folder or `/Applications`, and never a whole folder such as `~/Documents` or `~/Library/Caches`. This is checked when rules load and again before each delete.
 - **Apps are removed whole or not at all.** Nothing inside an app bundle is touched, and outside your home folder only files you own are offered.
-- **Only scanned paths can be deleted.** The cleaner re-checks every path against its rule, so the UI cannot ask it to delete anything else.
-- **Unattended cleaning stays in the safe lane.** The menu bar action and automatic cleaning never touch a `caution` item.
+- **Cleanup re-checks every path.** The clean list and CLI re-run discovery. The disk map can move one eligible item to the Trash at a time. Protected folders, read-only libraries and Never clean choices are respected throughout.
+- **Active work requires individual selection.** Bulk checkboxes, Always clean, disk map chips and CLI cleanup skip active items. The menu bar and automatic cleanup recheck recency before removing safe items.
 - **Git decides for worktrees.** They go through `git worktree remove` without `--force`, which refuses when there are uncommitted changes.
 - **Your own files go to the Trash.** Large files, downloads, backups, recordings and virtual machines are never deleted outright, whatever the delete mode. Emptying the Trash is the one exception, and it says so.
-- **Some space is only measured.** Photos, Messages, iCloud Drive, game libraries and a pending macOS update are shown with a button to the place that manages them. nospace never edits those libraries itself.
+- **Some space is reported for you to manage.** Use the app or system setting in the advice to manage Photos, Messages, iCloud Drive, game libraries and pending macOS updates. A staged macOS update can share APFS blocks, so its advice omits the size.
 - **Build folders with committed files are left alone.** A `coverage` or `target` folder that git tracks is treated as source.
 - **Symlinks are never followed.**
 
@@ -102,7 +106,7 @@ The rules behind each of these are listed in [docs/ARCHITECTURE.md](docs/ARCHITE
 
 | Category | What it finds |
 |---|---|
-| System | The Trash, temporary files older than a week, old logs, installers and disk images in Downloads, large files untouched for 30 days, a downloaded macOS update |
+| System | The Trash, temporary files older than a week, old logs, installers and disk images in Downloads, large files (recent ones marked active), a downloaded macOS update |
 | Apps | Apps not opened in 90 days, old macOS installers, leftovers of removed apps, caches of apps that have no rule of their own, web caches of Electron apps, Microsoft Office, app updaters |
 | Browsers | Safari, Chrome, Firefox, Edge, Brave, Arc, Opera, Vivaldi, DuckDuckGo, Chromium |
 | Messaging and mail | Mail attachments, Messages, Slack, Discord, Microsoft Teams, Zoom (and old recordings), WhatsApp, Telegram |
@@ -150,7 +154,7 @@ nospace scan                      # show what can be removed
 nospace clean                     # list what would go (deletes nothing)
 nospace clean --yes               # delete everything marked safe
 nospace clean --yes --rule uv     # only one rule
-nospace clean --yes --include-caution --rule leftovers   # also caution items, one rule
+nospace clean --yes --include-caution --rule leftovers   # also inactive caution items, one rule
 nospace rules                     # list all rules
 ```
 

@@ -1,24 +1,25 @@
 import { ago, formatSize, splitSize } from "../lib/format";
 import type { Lane } from "../lib/lanes";
 import { useNow } from "../lib/useNow";
-import { StorageBar, type Usage } from "./StorageBar";
+import { StorageBar, unclassifiedSpace, type Usage } from "./StorageBar";
 
 interface Props {
   usage: Usage;
   /** When the results on screen were measured; null before the first scan. */
   scannedAt: number | null;
   scanning: boolean;
+  hasAdvice: boolean;
   /** Free space is under the alert level. */
   low: boolean;
   onJump: (lane: Lane) => void;
 }
 
-/** The top of the window: free space, what cleaning would add, and the bar. */
-export function Overview({ usage, scannedAt, scanning, low, onJump }: Props) {
+/** The top of the window: measured free space and what is selected. */
+export function Overview({ usage, scannedAt, scanning, hasAdvice, low, onJump }: Props) {
   const now = useNow();
   const [value, unit] = splitSize(usage.free);
-  const gain = usage.safe.selected + usage.review.selected;
-  const used = usage.total - usage.free - usage.safe.size - usage.review.size - usage.action;
+  const selected = usage.safe.selected + usage.review.selected;
+  const used = unclassifiedSpace(usage);
   const status = scanning ? "scanning" : scannedAt ? `scanned ${ago(scannedAt, now)}` : "";
   return (
     <section className="overview" data-tauri-drag-region>
@@ -38,18 +39,17 @@ export function Overview({ usage, scannedAt, scanning, low, onJump }: Props) {
             )}
           </p>
         </div>
-        <div className={`after ${gain > 0 ? "shown" : ""}`} aria-hidden={gain === 0}>
-          <span className="after-label">After cleaning</span>
-          <span className="after-value">{formatSize(usage.free + gain)}</span>
-          <span className="after-gain">+{formatSize(gain)}</span>
+        <div className={`after ${selected > 0 ? "shown" : ""}`} aria-hidden={selected === 0}>
+          <span className="after-label">Selected</span>
+          <span className="after-value">{formatSize(selected)}</span>
         </div>
       </div>
       <StorageBar usage={usage} />
       <div className="legend">
         <span className="key used">In use {formatSize(used)}</span>
-        {usage.action > 0 && (
+        {hasAdvice && (
           <button className="key action" onClick={() => onJump("action")}>
-            Needs you {formatSize(usage.action)}
+            Needs you{usage.action > 0 ? ` ${formatSize(usage.action)}` : ""}
           </button>
         )}
         {usage.review.size > 0 && (

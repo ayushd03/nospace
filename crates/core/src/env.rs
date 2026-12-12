@@ -108,6 +108,10 @@ impl Env {
 
     /// Turns a rule pattern into a glob. `None` when it uses an unset variable.
     pub fn expand(&self, pattern: &str) -> Option<String> {
+        // Absolute patterns pass validation only for read-only (report) targets.
+        if pattern.starts_with('/') {
+            return Some(pattern.to_string());
+        }
         let (root, rest) = if let Some(rest) = pattern.strip_prefix('~') {
             (&self.home, rest)
         } else {

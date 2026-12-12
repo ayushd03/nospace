@@ -18,6 +18,8 @@ export interface Row {
   rule: RuleReport;
   target: TargetReport;
   keys: string[];
+  /** Items not in active use. A section's "select all" ticks only these. */
+  idleKeys: string[];
 }
 
 /**
@@ -35,7 +37,11 @@ export function rowsFor(report: Report, safety: Safety): Row[] {
           items.length === whole.items.length
             ? whole
             : { ...whole, items, size: items.reduce((sum, item) => sum + item.size, 0) };
-        return [{ rule, target, keys: targetKeys(rule, target) }];
+        const keys = targetKeys(rule, target);
+        const idle = target.items
+          .filter((item) => !item.recent)
+          .map((item) => itemKey(rule.id, target.id, item.path));
+        return [{ rule, target, keys, idleKeys: idle }];
       }),
     )
     .sort((a, b) => b.target.size - a.target.size);
@@ -62,7 +68,7 @@ export function defaultSelection(report: Report): Set<string> {
   const keys = report.rules.flatMap((rule) =>
     rule.targets.flatMap((target) =>
       target.items
-        .filter((item) => item.safety === "safe")
+        .filter((item) => item.safety === "safe" && !item.recent)
         .map((item) => itemKey(rule.id, target.id, item.path)),
     ),
   );
@@ -100,10 +106,16 @@ export function toSelections(report: Report, selected: Selected): Selection[] {
   );
 }
 
-/** Drops keys that no longer exist, so a selection survives a new scan. */
+/** Only idle selections carry over to a new report. */
 export function keep(selected: Selected, report: Report): Set<string> {
   const present = new Set(
-    report.rules.flatMap((rule) => rule.targets.flatMap((target) => targetKeys(rule, target))),
+    report.rules.flatMap((rule) =>
+      rule.targets.flatMap((target) =>
+        target.items
+          .filter((item) => !item.recent)
+          .map((item) => itemKey(rule.id, target.id, item.path)),
+      ),
+    ),
   );
   return new Set([...selected].filter((key) => present.has(key)));
 }

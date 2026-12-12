@@ -4,9 +4,10 @@ category = "system"
 
 [[targets]]
 id = "old-large-files"
-name = "Files over 200 MB, untouched for 30 days"
+name = "Files over 200 MB"
 safety = "caution"
-impact = "These are your own files: videos, archives, disk images. Review each one. They are always moved to the Trash, never deleted outright."
+impact = "These are your own files: videos, archives, disk images. Review each one. They are always moved to the Trash, never deleted outright. Files changed in the last 30 days are marked active."
 paths.all = ["~"]
 min_age_days = 30
+show_recent = true
 strategy = { kind = "large-files", min_size_mb = 200, max_depth = 6 }

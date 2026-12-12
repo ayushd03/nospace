@@ -23,6 +23,10 @@ export interface Item {
   size: number;
   /** The target's safety, unless the user chose to always clean this item. */
   safety: Safety;
+  /** When it was last worked on, Unix ms. For a build folder, its project. */
+  modified: number | null;
+  /** Worked on recently: shown, never ticked for the user. */
+  recent: boolean;
 }
 
 export interface TargetReport {
@@ -103,6 +107,8 @@ export interface Outcome {
 export interface Choices {
   always: Record<string, string>;
   never: Record<string, string>;
+  /** Folders whose contents every scan offers. Keys are paths. */
+  folders: Record<string, string>;
 }
 
 export type ChoiceList = keyof Choices;
@@ -130,4 +136,22 @@ export interface Settings {
   keepRunning: boolean;
   launchAtLogin: boolean;
   mode: Mode;
+}
+
+/** One folder or file in the disk map. */
+export interface Entry {
+  path: string;
+  size: number;
+  isDir: boolean;
+  /** Unix ms. */
+  modified: number | null;
+  /** Can be moved to the Trash from the map. */
+  deletable: boolean;
+  /** A folder inside home, which the user can track. */
+  trackable: boolean;
+}
+
+export interface Breakdown {
+  entries: Entry[];
+  incomplete: boolean;
 }

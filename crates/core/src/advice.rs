@@ -16,7 +16,7 @@ pub struct Advice {
     pub title: String,
     /// What the user should do, in one or two sentences.
     pub detail: String,
-    /// Estimated bytes freed by following the advice. Zero when unknown.
+    /// Measured allocation. Zero when a useful size is unavailable.
     pub size: u64,
     /// Label for the button that takes the user to the right place.
     pub action: Option<String>,
@@ -34,9 +34,13 @@ const TIME_MACHINE_LINK: &str =
 
 /// Turns a measured `report` target into advice.
 pub fn from_target(rule: &Rule, target: &Target, size: u64) -> Advice {
-    let (action, link) = match &target.strategy {
-        crate::rule::Strategy::Report { action, link } => (action.clone(), link.clone()),
-        _ => (None, None),
+    let (action, link, hide_size) = match &target.strategy {
+        crate::rule::Strategy::Report {
+            action,
+            link,
+            hide_size,
+        } => (action.clone(), link.clone(), *hide_size),
+        _ => (None, None, false),
     };
     Advice {
         id: format!("{}/{}", rule.id, target.id),
@@ -44,7 +48,7 @@ pub fn from_target(rule: &Rule, target: &Target, size: u64) -> Advice {
         category: rule.category,
         title: target.name.clone(),
         detail: target.impact.clone(),
-        size,
+        size: if hide_size { 0 } else { size },
         action,
         link,
     }
@@ -137,4 +141,22 @@ fn time_machine_snapshots(env: &Env) -> Option<Advice> {
         action: Some("Open Time Machine".into()),
         link: Some(TIME_MACHINE_LINK.into()),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn staged_update_advice_omits_apfs_allocation() {
+        let registry = crate::Registry::builtin().unwrap();
+        let rule = registry
+            .rules()
+            .iter()
+            .find(|rule| rule.id == "macos-update")
+            .unwrap();
+        let advice = from_target(rule, &rule.targets[0], 9_000_000_000);
+        assert_eq!(advice.size, 0);
+        assert_eq!(advice.action.as_deref(), Some("Open Software Update"));
+    }
 }

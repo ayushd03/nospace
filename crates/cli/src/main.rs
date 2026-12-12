@@ -1,5 +1,5 @@
 use clap::{Parser, Subcommand};
-use nospace_core::{clean, scan, Choices, Env, Mode, Registry, Report, Safety};
+use nospace_core::{clean_bulk, scan, Choices, Env, Item, Mode, Registry, Report, Safety};
 use std::process::ExitCode;
 
 #[derive(Parser)]
@@ -19,7 +19,7 @@ enum Command {
     },
     /// Remove what `scan` reports as safe, plus anything you chose to always clean.
     Clean {
-        /// Also remove items marked "caution".
+        /// Also remove inactive items marked "caution".
         #[arg(long)]
         include_caution: bool,
         /// Only clean these rule ids (repeatable).
@@ -47,13 +47,17 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: Cli) -> Result<(), String> {
-    let registry = Registry::load().map_err(|e| e.to_string())?;
-    for warning in &registry.warnings {
-        eprintln!("warning: skipped rule file: {warning}");
-    }
     let env = Env::current().ok_or("could not find your home folder")?;
-    // Choices made in the app apply here too: "never clean" items are hidden.
-    let choices = Choices::load();
+    // Choices made in the app apply here too: "never clean" items are hidden
+    // and tracked folders are scanned.
+    let choices =
+        Choices::load().map_err(|error| format!("cannot read cleanup choices: {error}"))?;
+    let registry = Registry::load()
+        .map_err(|e| e.to_string())?
+        .with_folders(&env, &choices);
+    for warning in &registry.warnings {
+        eprintln!("warning: skipped: {warning}");
+    }
     let scan = |registry: &Registry, env: &Env| {
         let mut report = scan(registry, env, &|_| {});
         report.apply(&choices);
@@ -84,6 +88,11 @@ fn run(cli: Cli) -> Result<(), String> {
             trash,
             yes,
         } => {
+            for id in &rules {
+                if !registry.rules().iter().any(|rule| rule.id == *id) {
+                    return Err(format!("unknown rule `{id}`; see `nospace rules`"));
+                }
+            }
             let report = scan(&registry, &env);
             let wanted = |rule_id: &str| rules.is_empty() || rules.iter().any(|id| id == rule_id);
             let levels: &[Safety] = if include_caution {
@@ -99,25 +108,36 @@ fn run(cli: Cli) -> Result<(), String> {
             let mut total = 0;
             for rule in report.rules.iter().filter(|rule| wanted(&rule.id)) {
                 for target in &rule.targets {
-                    let size: u64 = target
-                        .items
-                        .iter()
-                        .filter(|item| levels.contains(&item.safety))
-                        .map(|item| item.size)
-                        .sum();
+                    let selected = || {
+                        target
+                            .items
+                            .iter()
+                            .filter(|item| !item.recent && levels.contains(&item.safety))
+                    };
+                    let size: u64 = selected().map(|item| item.size).sum();
                     if size > 0 {
                         println!("{:>10}  {} / {}", human(size), rule.name, target.name);
+                        if !yes {
+                            for item in selected() {
+                                print_item(item);
+                            }
+                        }
                         total += size;
                     }
                 }
             }
-            println!("{:>10}  total", human(total));
+            println!("{:>10}  selected", human(total));
             if !yes {
-                println!("\nNothing was deleted. Run again with --yes to clean.");
+                println!("\nDry run. Run again with --yes to clean. Active items require individual selection in the app.");
                 return Ok(());
             }
             let mode = if trash { Mode::Trash } else { Mode::Delete };
-            let outcomes = clean(&registry, &env, &selections, mode, &|_| {});
+            let max_safety = if include_caution {
+                Safety::Caution
+            } else {
+                Safety::Safe
+            };
+            let outcomes = clean_bulk(&registry, &env, &selections, mode, max_safety, &|_| {});
             let failed: Vec<_> = outcomes.iter().filter(|o| o.error.is_some()).collect();
             for outcome in &failed {
                 let error = outcome.error.as_deref().unwrap_or_default();
@@ -133,6 +153,9 @@ fn run(cli: Cli) -> Result<(), String> {
                     n => format!(" ({n} moved to the Trash)"),
                 }
             );
+            if !failed.is_empty() {
+                return Err(format!("{} item(s) could not be removed", failed.len()));
+            }
         }
     }
     Ok(())
@@ -142,12 +165,10 @@ fn print_report(report: &Report) {
     for rule in &report.rules {
         println!("{:>10}  {}", human(rule.size), rule.name);
         for target in &rule.targets {
-            let flag = if target.safety == Safety::Caution {
-                " (caution)"
-            } else {
-                ""
-            };
-            println!("{:>10}    {}{flag}", human(target.size), target.name);
+            println!("{:>10}    {}", human(target.size), target.name);
+            for item in &target.items {
+                print_item(item);
+            }
         }
     }
     println!("{:>10}  total", human(report.size));
@@ -162,6 +183,21 @@ fn print_report(report: &Report) {
             println!("{size:>10}  {}. {}", advice.title, advice.detail);
         }
     }
+}
+
+fn print_item(item: &Item) {
+    let status = if item.recent {
+        "active"
+    } else if item.safety == Safety::Caution {
+        "caution"
+    } else {
+        "safe"
+    };
+    println!(
+        "{:>10}      {} ({status})",
+        human(item.size),
+        item.path.display()
+    );
 }
 
 /// Decimal units, matching Finder and most disk tools.

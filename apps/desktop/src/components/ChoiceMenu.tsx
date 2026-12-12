@@ -20,7 +20,7 @@ interface ChoiceApi {
 }
 
 export const ChoiceContext = createContext<ChoiceApi>({
-  choices: { always: {}, never: {} },
+  choices: { always: {}, never: {}, folders: {} },
   choose: () => {},
 });
 
@@ -30,6 +30,7 @@ interface Props {
   itemKeys: string[];
   /** Already in the safe lane on its own, so "always clean" adds nothing. */
   safe: boolean;
+  canAlwaysClean: boolean;
   disabled?: boolean;
 }
 
@@ -40,7 +41,7 @@ interface Option {
 }
 
 /** The "⋯" button on a row or location: always clean it, or never. */
-export function ChoiceMenu({ choiceKey, label, itemKeys, safe, disabled }: Props) {
+export function ChoiceMenu({ choiceKey, label, itemKeys, safe, canAlwaysClean, disabled }: Props) {
   const { choices, choose } = useContext(ChoiceContext);
   const [open, setOpen] = useState(false);
   const [up, setUp] = useState(false);
@@ -51,7 +52,7 @@ export function ChoiceMenu({ choiceKey, label, itemKeys, safe, disabled }: Props
   const options: Option[] = [
     always
       ? { label: "Stop always cleaning", hint: "Back to being your call each time", list: null }
-      : safe
+      : safe || !canAlwaysClean
         ? null
         : {
             label: "Always clean",
@@ -59,7 +60,7 @@ export function ChoiceMenu({ choiceKey, label, itemKeys, safe, disabled }: Props
             list: "always" as const,
           },
     { label: "Never clean", hint: "Hidden from every scan. Undo in Settings", list: "never" as const },
-  ].filter((option): option is Option => option !== null);
+  ].filter((option) => option !== null);
 
   useEffect(() => {
     if (!open) return;
@@ -116,7 +117,7 @@ export function ChoiceMenu({ choiceKey, label, itemKeys, safe, disabled }: Props
               role="menuitem"
               onClick={() => {
                 setOpen(false);
-                choose({ key: choiceKey, label, list: option.list, itemKeys });
+                if (!disabled) choose({ key: choiceKey, label, list: option.list, itemKeys });
               }}
             >
               {option.label}

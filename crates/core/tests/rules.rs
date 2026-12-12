@@ -3,6 +3,31 @@
 use nospace_core::{parse_rule, Registry};
 
 #[test]
+fn manual_installs_and_user_history_are_not_automatic_cleanup() {
+    let registry = Registry::builtin().unwrap();
+    for (rule, target, personal) in [
+        ("playwright", "browsers", false),
+        ("cypress", "binaries", false),
+        ("puppeteer", "browsers", false),
+        ("maestro", "test-runs", true),
+        ("antigravity", "old-conversations", true),
+        ("leftovers", "containers", true),
+        ("leftovers", "library", true),
+        ("jetbrains", "caches", true),
+        ("android-studio", "caches", true),
+        ("android-studio", "emulators", true),
+    ] {
+        let item = registry.target(rule, target).unwrap();
+        assert_eq!(
+            item.safety,
+            nospace_core::Safety::Caution,
+            "{rule}/{target}"
+        );
+        assert!(!personal || item.personal, "{rule}/{target}");
+    }
+}
+
+#[test]
 fn builtin_rules_are_valid() {
     let registry = Registry::builtin().expect("built-in rules must load");
     assert!(registry.rules().len() >= 90);
@@ -60,6 +85,14 @@ fn rejects_unknown_fields_and_bad_strategies() {
     assert!(parse_rule("demo.toml", &rule_with("\"~/.x\"", "colour = 1")).is_err());
     let keep_zero = r#"strategy = { kind = "keep-newest", keep = 0 }"#;
     assert!(parse_rule("demo.toml", &rule_with("\"~/.x/*\"", keep_zero)).is_err());
+    for extra in [
+        r#"exclude = ["~/.x/["]"#,
+        r#"strategy = { kind = "large-files", min_size_mb = 100000000000000 }"#,
+    ] {
+        assert!(parse_rule("demo.toml", &rule_with("\"~/.x/*\"", extra)).is_err());
+    }
+    let reserved = rule_with("\"~/.x/*\"", "").replace("demo", "tracked-folders");
+    assert!(parse_rule("demo.toml", &reserved).is_err());
 }
 
 #[test]

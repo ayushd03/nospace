@@ -34,7 +34,7 @@ impl Baseline {
     /// Rules that grew since the baseline, largest first, and when the
     /// baseline was taken. Starts a new baseline when there is none or it is old.
     pub fn compare(&mut self, report: &Report, now: u64) -> (Vec<Growth>, Option<u64>) {
-        let since = (self.at != 0).then_some(self.at);
+        let since = self.valid_since(now);
         let mut growth: Vec<Growth> = report
             .rules
             .iter()
@@ -50,7 +50,7 @@ impl Baseline {
             })
             .collect();
         growth.sort_by_key(|entry| std::cmp::Reverse(entry.bytes));
-        if since.is_none_or(|at| now.saturating_sub(at) > MAX_AGE_MS) {
+        if since.is_none() {
             self.at = now;
             self.sizes = report
                 .rules
@@ -62,8 +62,27 @@ impl Baseline {
         (growth, since)
     }
 
+    fn valid_since(&self, now: u64) -> Option<u64> {
+        (self.at != 0 && now.checked_sub(self.at)? <= MAX_AGE_MS).then_some(self.at)
+    }
+
     /// After a clean the old sizes say nothing useful; the next scan starts over.
     pub fn forget(&mut self) {
         self.at = 0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_or_future_baselines_do_not_produce_growth() {
+        let mut baseline = Baseline::default();
+        assert_eq!(baseline.valid_since(1), None);
+        baseline.at = 2;
+        assert_eq!(baseline.valid_since(1), None);
+        assert_eq!(baseline.valid_since(2 + MAX_AGE_MS), Some(2));
+        assert_eq!(baseline.valid_since(3 + MAX_AGE_MS), None);
     }
 }

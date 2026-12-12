@@ -14,6 +14,7 @@ interface Props {
 const LISTS: { list: ChoiceList; title: string }[] = [
   { list: "always", title: "Always clean" },
   { list: "never", title: "Never clean" },
+  { list: "folders", title: "Tracked folders" },
 ];
 
 /** Preferences, as a panel that drops from the toolbar. Changes apply at once. */
@@ -55,7 +56,7 @@ export function SettingsPanel({ settings, choices, onChange, onForget, onClose }
         </label>
         <Toggle
           label="Clean safe items automatically"
-          note="When space is low, without asking. Only caches that rebuild themselves."
+          note="When space is low, without asking. Includes items you marked Always clean."
           on={settings.autoClean}
           disabled={!settings.alert}
           onChange={(autoClean) => set({ autoClean })}
@@ -96,7 +97,8 @@ export function SettingsPanel({ settings, choices, onChange, onForget, onClose }
         <h3>Your choices</h3>
         {LISTS.every(({ list }) => Object.keys(choices[list]).length === 0) ? (
           <p className="choices-hint">
-            Use <Icon name="more" size={12} /> on any row to always or never clean it.
+            Use <Icon name="more" size={12} /> on any row to always or never clean it, or{" "}
+            <Icon name="pin" size={12} /> in the disk map to track a folder.
           </p>
         ) : (
           LISTS.map(({ list, title }) => {

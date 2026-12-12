@@ -64,6 +64,5 @@ pub fn read_json<T: for<'de> Deserialize<'de>>(name: &str) -> Option<T> {
 
 pub fn write_json<T: Serialize>(name: &str, value: &T) -> io::Result<()> {
     let dir = nospace_core::config_dir().ok_or(io::ErrorKind::NotFound)?;
-    fs::create_dir_all(&dir)?;
-    fs::write(dir.join(name), serde_json::to_vec_pretty(value)?)
+    nospace_core::save_json(&dir.join(name), value)
 }

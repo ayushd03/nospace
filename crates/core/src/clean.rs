@@ -1,8 +1,7 @@
-use crate::discover::discover;
+use crate::discover::{discover, is_recent, item_last_used};
 use crate::env::Env;
 use crate::registry::Registry;
-use crate::rule::{Strategy, Target};
-use crate::safety::check_deletable;
+use crate::rule::{Safety, Strategy, Target};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -16,7 +15,7 @@ use walkdir::WalkDir;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Mode {
-    /// Remove permanently. Frees the space immediately.
+    /// Remove permanently where the target allows it.
     Delete,
     /// Move to the system trash. Space is freed when the trash is emptied.
     Trash,
@@ -63,6 +62,70 @@ pub fn clean(
     mode: Mode,
     on_progress: &(dyn Fn(CleanProgress) + Sync),
 ) -> Vec<Outcome> {
+    clean_selected(
+        registry,
+        env,
+        selections,
+        mode,
+        Approval::Individual,
+        on_progress,
+    )
+}
+
+/// Removes reviewed items. Active items must still be individually approved.
+pub fn clean_reviewed(
+    registry: &Registry,
+    env: &Env,
+    selections: &[Selection],
+    active_paths: &HashSet<PathBuf>,
+    mode: Mode,
+    on_progress: &(dyn Fn(CleanProgress) + Sync),
+) -> Vec<Outcome> {
+    clean_selected(
+        registry,
+        env,
+        selections,
+        mode,
+        Approval::Reviewed(active_paths),
+        on_progress,
+    )
+}
+
+/// Cleans a batch without item-by-item approval. Rechecks recency and the
+/// current safety level as close to removal as possible.
+pub fn clean_bulk(
+    registry: &Registry,
+    env: &Env,
+    selections: &[Selection],
+    mode: Mode,
+    max_safety: Safety,
+    on_progress: &(dyn Fn(CleanProgress) + Sync),
+) -> Vec<Outcome> {
+    clean_selected(
+        registry,
+        env,
+        selections,
+        mode,
+        Approval::Bulk(max_safety),
+        on_progress,
+    )
+}
+
+enum Approval<'a> {
+    Individual,
+    Reviewed(&'a HashSet<PathBuf>),
+    Bulk(Safety),
+}
+
+fn clean_selected(
+    registry: &Registry,
+    env: &Env,
+    selections: &[Selection],
+    mode: Mode,
+    approval: Approval<'_>,
+    on_progress: &(dyn Fn(CleanProgress) + Sync),
+) -> Vec<Outcome> {
+    let guard = registry.cleanup_guard(env);
     let total = selections
         .iter()
         .map(|selection| selection.paths.len())
@@ -72,7 +135,9 @@ pub fn clean(
         .par_iter()
         .flat_map(|selection| {
             let target = registry.target(&selection.rule_id, &selection.target_id);
+            let row = format!("{}/{}", selection.rule_id, selection.target_id);
             let allowed: HashSet<PathBuf> = target
+                .filter(|target| !target.needs_full_disk_access || env.full_disk_access)
                 .map(|target| discover(env, target).into_iter().collect())
                 .unwrap_or_default();
             let remove_one = |path: &PathBuf| {
@@ -84,9 +149,34 @@ pub fn clean(
                     Some(_) if !allowed.contains(path) => {
                         Err("no longer matches its rule; scan again".to_string())
                     }
-                    Some(target) => {
-                        check_deletable(env, path).and_then(|()| remove(env, path, target, mode))
+                    Some(_) if registry.choices().never_cleans(&row, path) => {
+                        Err("marked Never clean".to_string())
                     }
+                    Some(target) => guard.check_path(path).and_then(|()| {
+                        let allows_active = match approval {
+                            Approval::Individual => true,
+                            Approval::Reviewed(paths) => paths.contains(path),
+                            Approval::Bulk(_) => false,
+                        };
+                        if !allows_active
+                            && target.show_recent
+                            && is_recent(
+                                target,
+                                item_last_used(target, path, &crate::size::usage_of(path)),
+                            )
+                        {
+                            return Err(
+                                "recently active; select it individually to clean it".into()
+                            );
+                        }
+                        if matches!(approval, Approval::Bulk(Safety::Safe))
+                            && target.safety != Safety::Safe
+                            && !registry.choices().always_cleans(&row, path)
+                        {
+                            return Err("needs individual review".into());
+                        }
+                        remove(env, path, target, mode)
+                    }),
                 };
                 on_progress(CleanProgress {
                     done: done.fetch_add(1, Ordering::Relaxed) + 1,
@@ -173,6 +263,15 @@ fn remove_worktree(path: &Path) -> Result<(), String> {
     } else {
         Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
     }
+}
+
+/// Moves one eligible path the user picked in the disk map to the trash.
+pub fn trash(registry: &Registry, env: &Env, path: &Path) -> Result<(), String> {
+    let meta = fs::symlink_metadata(path).map_err(|e| format!("cannot inspect path: {e}"))?;
+    if !registry.cleanup_guard(env).map_eligibility(path, &meta).0 {
+        return Err("this location cannot be moved to the Trash from the disk map".into());
+    }
+    move_to_trash(path)
 }
 
 fn move_to_trash(path: &Path) -> Result<(), String> {

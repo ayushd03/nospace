@@ -13,9 +13,10 @@ strategy = { kind = "keep-newest", keep = 2 }
 
 [[targets]]
 id = "session-temp"
-name = "Old session scratch files"
+name = "Session scratch files"
 safety = "caution"
-impact = "Removes temporary files and saved command output from sessions untouched for three days. A session you resume later loses its scratch files."
+impact = "Removes temporary files and saved command output from past sessions. A session you resume later loses its scratch files. Sessions active in the last three days are marked and never ticked for you."
 paths.macos = ["${SYSTEM_TEMP}/claude-*/*/*"]
 paths.linux = ["${SYSTEM_TEMP}/claude-*/*/*"]
 min_age_days = 3
+show_recent = true

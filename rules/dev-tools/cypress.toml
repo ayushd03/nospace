@@ -5,7 +5,7 @@ category = "dev-tool"
 [[targets]]
 id = "binaries"
 name = "Downloaded binaries"
-safety = "safe"
+safety = "caution"
 impact = "Cypress downloads its binary again on the next install."
 paths.macos = ["~/Library/Caches/Cypress"]
 paths.linux = ["~/.cache/Cypress"]

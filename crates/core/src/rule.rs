@@ -51,6 +51,10 @@ pub struct Target {
     /// `unused-apps`, how long an app must have gone unopened.
     #[serde(default)]
     pub min_age_days: u32,
+    /// Also offer items newer than `min_age_days`, marked recent: they are
+    /// never ticked for the user and never cleaned unattended.
+    #[serde(default)]
+    pub show_recent: bool,
     /// A catch-all: reports only what no other rule reports, so a specific
     /// rule always wins where the two overlap.
     #[serde(default)]
@@ -141,6 +145,9 @@ pub enum Strategy {
         action: Option<String>,
         #[serde(default)]
         link: Option<String>,
+        /// Allocation can include blocks shared with other files.
+        #[serde(default, rename = "hide_size")]
+        hide_size: bool,
     },
     /// Matches are `.app` bundles. Keeps apps that Spotlight says were last
     /// opened, or added, more than `min_age_days` ago and that are not running.

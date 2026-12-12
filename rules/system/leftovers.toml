@@ -9,7 +9,8 @@ category = "system"
 id = "library"
 name = "Data and caches of removed apps"
 safety = "caution"
-impact = "Settings, caches and data from apps that are no longer on this Mac. Reinstalling such an app starts it fresh."
+impact = "Settings, caches and data from apps Spotlight no longer finds. Review before moving them to the Trash."
+personal = true
 paths.macos = [
   "~/Library/Application Support/*",
   "~/Library/Caches/*",
@@ -24,7 +25,8 @@ strategy = { kind = "app-leftovers" }
 id = "containers"
 name = "Sandboxes of removed apps"
 safety = "caution"
-impact = "Everything a removed App Store app kept on this Mac, including any documents saved inside it. Reinstalling the app starts it fresh."
+impact = "Everything an app kept on this Mac, including documents. Spotlight no longer finds the app. Review before moving these folders to the Trash."
+personal = true
 paths.macos = ["~/Library/Containers/*"]
 min_age_days = 30
 needs_full_disk_access = true

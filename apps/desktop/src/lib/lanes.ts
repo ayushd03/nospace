@@ -9,7 +9,7 @@ interface LaneInfo {
 }
 
 export const LANES: Record<Lane, LaneInfo> = {
-  safe: { label: "Safe to clean", note: "Caches that rebuild themselves" },
+  safe: { label: "Safe to clean", note: "Rebuildable caches and your Always clean choices" },
   review: { label: "Review first", note: "Yours to decide, nothing is ticked for you" },
-  action: { label: "Needs you", note: "Freed from the app that owns it, or by macOS" },
+  action: { label: "Needs you", note: "Managed by the app or macOS. Space recovered varies." },
 };

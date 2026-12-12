@@ -1,8 +1,10 @@
 //! Loads and validates rule files: the built-in set plus the user's own.
 
+use crate::choices::Choices;
+use crate::env::Env;
 use crate::error::Error;
-use crate::rule::{Rule, Strategy, Target};
-use crate::safety::{validate_pattern, Scope};
+use crate::rule::{Category, PlatformPaths, Rule, Safety, Strategy, Target};
+use crate::safety::{validate_pattern, PathGuard, Scope};
 use include_dir::{include_dir, Dir};
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
@@ -13,6 +15,7 @@ static BUILTIN: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/../../rules");
 #[derive(Debug, Clone, Default)]
 pub struct Registry {
     rules: Vec<Rule>,
+    choices: Choices,
     /// User rule files that were skipped, with the reason.
     pub warnings: Vec<String>,
 }
@@ -56,6 +59,7 @@ impl Registry {
         }
         Ok(Registry {
             rules: rules.into_values().collect(),
+            choices: Choices::default(),
             warnings: Vec::new(),
         })
     }
@@ -83,6 +87,93 @@ impl Registry {
         self.rules.sort_by(|a, b| a.id.cmp(&b.id));
     }
 
+    /// This registry plus a rule for the folders the user tracks, so what a
+    /// render folder holds is offered after every scan. Invalid folders become
+    /// warnings and the saved choices also apply at removal time.
+    pub fn with_folders(&self, env: &Env, choices: &Choices) -> Registry {
+        let mut registry = self.clone();
+        registry.choices = choices.clone();
+        if choices.folders.is_empty() {
+            return registry;
+        }
+        let guard = self.read_only_guard(env);
+        let mut targets = Vec::new();
+        for (path, label) in &choices.folders {
+            let rel = Path::new(path)
+                .strip_prefix(&env.home)
+                .ok()
+                .and_then(|rel| rel.to_str())
+                .filter(|rel| !rel.is_empty());
+            let pattern = rel.map(|rel| format!("~/{}/*", glob::Pattern::escape(rel)));
+            let checked = guard
+                .check_tracked_folder(Path::new(path))
+                .and_then(|()| pattern.ok_or_else(|| "is not inside your home folder".to_string()))
+                .and_then(|pattern| validate_pattern(&pattern, Scope::Remove).map(|()| pattern));
+            match checked {
+                Ok(pattern) => targets.push(tracked_folder(path, label, pattern)),
+                Err(why) => registry
+                    .warnings
+                    .push(format!("tracked folder {path}: {why}")),
+            }
+        }
+        if !targets.is_empty() {
+            registry.rules.push(Rule {
+                id: "tracked-folders".into(),
+                name: "Your folders".into(),
+                category: Category::Project,
+                targets,
+            });
+        }
+        registry
+    }
+
+    pub(crate) fn read_only_guard<'env>(&self, env: &'env Env) -> PathGuard<'env> {
+        let mut guard = PathGuard::new(env);
+        for target in self.rules.iter().flat_map(|rule| &rule.targets) {
+            if matches!(target.strategy, Strategy::Report { .. }) {
+                for path in crate::discover::discover(env, target) {
+                    guard.protect(&path);
+                }
+            }
+        }
+        guard
+    }
+
+    pub(crate) fn cleanup_guard<'env>(&self, env: &'env Env) -> PathGuard<'env> {
+        let mut guard = self.read_only_guard(env);
+        for path in self.choices.never_paths() {
+            guard.protect(path);
+        }
+        for key in self.choices.never.keys() {
+            if Path::new(key).is_absolute() {
+                continue;
+            }
+            let Some(target) = key
+                .split_once('/')
+                .and_then(|(rule, target)| self.target(rule, target))
+            else {
+                continue;
+            };
+            let mut target = target.clone();
+            target.min_age_days = 0;
+            if matches!(
+                target.strategy,
+                Strategy::GitWorktrees | Strategy::KeepNewest { .. }
+            ) {
+                // Current worktree or version status cannot lift preservation.
+                target.strategy = Strategy::Remove;
+            }
+            for path in crate::discover::discover(env, &target) {
+                guard.protect(&path);
+            }
+        }
+        guard
+    }
+
+    pub(crate) fn choices(&self) -> &Choices {
+        &self.choices
+    }
+
     pub fn rules(&self) -> &[Rule] {
         &self.rules
     }
@@ -94,6 +185,32 @@ impl Registry {
             .targets
             .iter()
             .find(|target| target.id == target_id)
+    }
+}
+
+fn tracked_folder(path: &str, label: &str, pattern: String) -> Target {
+    // FNV-1a: a stable id, so "always clean" choices survive restarts.
+    let hash = path.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    });
+    Target {
+        id: format!("folder-{hash:x}"),
+        name: label.to_string(),
+        safety: Safety::Caution,
+        impact: "Everything in a folder you track. Items go to the Trash. Anything changed \
+                 today is marked active."
+            .into(),
+        paths: PlatformPaths {
+            all: vec![pattern],
+            ..PlatformPaths::default()
+        },
+        exclude: Vec::new(),
+        strategy: Strategy::Remove,
+        min_age_days: 1,
+        show_recent: true,
+        fallback: false,
+        needs_full_disk_access: false,
+        personal: true,
     }
 }
 
@@ -124,6 +241,9 @@ pub fn parse_rule(file: &str, text: &str) -> Result<Rule, Error> {
 
 fn validate(rule: &Rule) -> Result<(), String> {
     check_id(&rule.id)?;
+    if rule.id == "tracked-folders" {
+        return Err("`tracked-folders` is reserved for folders tracked in the disk map".into());
+    }
     if rule.name.trim().is_empty() {
         return Err("`name` is empty".into());
     }
@@ -154,15 +274,25 @@ fn validate(rule: &Rule) -> Result<(), String> {
         for pattern in &target.exclude {
             validate_pattern(pattern, Scope::Search)?;
         }
+        for pattern in target.paths.iter_all().chain(&target.exclude) {
+            if let Err(error) = glob::Pattern::new(pattern) {
+                return fail(&format!("invalid pattern `{pattern}`: {error}"));
+            }
+        }
         match &target.strategy {
             Strategy::KeepNewest { keep: 0 } => return fail("must keep at least 1"),
             Strategy::LargeFiles { min_size_mb, .. } if *min_size_mb < 10 => {
                 return fail("needs `min_size_mb` of at least 10")
             }
+            Strategy::LargeFiles { min_size_mb, .. } if *min_size_mb > u64::MAX / 1_000_000 => {
+                return fail("`min_size_mb` is too large")
+            }
             Strategy::UnusedApps if target.min_age_days < 30 => {
                 return fail("needs `min_age_days` of at least 30")
             }
-            Strategy::Report { action, link } => {
+            // There `min_age_days` means "unopened for", not a safety margin.
+            Strategy::UnusedApps if target.show_recent => return fail("cannot use `show_recent`"),
+            Strategy::Report { action, link, .. } => {
                 // The desktop app opens these links, so only System Settings panes.
                 let trusted = |link: &str| {
                     link.starts_with("x-apple.systempreferences:") && !link.contains(' ')

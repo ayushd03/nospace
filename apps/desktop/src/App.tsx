@@ -5,6 +5,7 @@ import type { Lane } from "./lib/lanes";
 import {
   checkState,
   defaultSelection,
+  itemKey,
   keep,
   prune,
   rowsFor,
@@ -16,6 +17,7 @@ import type { Choices, DiskInfo, Mode, Progress, Scanned, Settings } from "./lib
 import { AdviceRow } from "./components/AdviceRow";
 import { type Choice, ChoiceContext } from "./components/ChoiceMenu";
 import { ConfirmDialog } from "./components/ConfirmDialog";
+import { DiskMap } from "./components/DiskMap";
 import { type Cleaning, type CleanResult, Footer } from "./components/Footer";
 import { Group } from "./components/Group";
 import { Icon } from "./components/Icon";
@@ -26,7 +28,7 @@ import { SettingsPanel } from "./components/SettingsPanel";
 /** Results older than this are refreshed when the window comes forward. */
 const FRESH_MS = 2 * 60 * 1000;
 const NOTHING: ReadonlySet<string> = new Set();
-const NO_CHOICES: Choices = { always: {}, never: {} };
+const NO_CHOICES: Choices = { always: {}, never: {}, folders: {} };
 
 export function App() {
   const [disk, setDisk] = useState<DiskInfo | null>(null);
@@ -44,25 +46,46 @@ export function App() {
   const [panel, setPanel] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
+  const [view, setView] = useState<"clean" | "map">("clean");
+  const [mapRevision, setMapRevision] = useState(0);
 
   /** The user changed the selection, so a new scan must not reset it. */
   const touched = useRef(false);
   const busy = useRef(false);
+  const pendingScan = useRef(false);
+  const choicePending = useRef(false);
   const scannedAt = useRef(0);
   const groups = useRef<Partial<Record<Lane, HTMLElement | null>>>({});
 
-  const adopt = useCallback((next: Scanned) => {
+  const adopt = useCallback((next: Scanned, choice?: Choice) => {
+    if (next.at < scannedAt.current) return;
+    setConfirming(false);
+    if (next.at !== scannedAt.current || choice?.list === "never") {
+      setMapRevision((revision) => revision + 1);
+    }
     scannedAt.current = next.at;
     setScanned(next);
     setGone(NOTHING);
-    setSelected((current) =>
-      touched.current ? keep(current, next.report) : defaultSelection(next.report),
-    );
+    setSelected((current) => {
+      const selected = touched.current ? keep(current, next.report) : defaultSelection(next.report);
+      if (choice?.list === "always") {
+        for (const key of keep(new Set(choice.itemKeys), next.report)) selected.add(key);
+      } else if (choice) {
+        for (const key of choice.itemKeys) selected.delete(key);
+      }
+      return selected;
+    });
   }, []);
 
-  const rescan = useCallback(async () => {
-    if (busy.current) return;
+  const rescan = useCallback(async function scanAgain(queue = false) {
+    if (busy.current) {
+      if (queue) pendingScan.current = true;
+      return;
+    }
+    pendingScan.current = false;
     busy.current = true;
+    setConfirming(false);
+    setMapRevision((revision) => revision + 1);
     setScanning(true);
     setProgress(null);
     setError(null);
@@ -74,6 +97,7 @@ export function App() {
     } finally {
       busy.current = false;
       setScanning(false);
+      if (pendingScan.current) void scanAgain();
     }
   }, [adopt]);
 
@@ -83,7 +107,7 @@ export function App() {
       const [info, last] = await Promise.all([api.getDiskInfo(), api.lastScan()]);
       setDisk(info);
       if (busy.current) return;
-      if (last && last.at !== scannedAt.current) adopt(last);
+      if (last && last.at > scannedAt.current) adopt(last);
       if (!last || Date.now() - last.at > FRESH_MS) void rescan();
     } catch (cause) {
       setError(String(cause));
@@ -126,6 +150,8 @@ export function App() {
   );
   const safeRows = useMemo(() => (report ? rowsFor(report, "safe") : []), [report]);
   const reviewRows = useMemo(() => (report ? rowsFor(report, "caution") : []), [report]);
+  const safeKeys = useMemo(() => safeRows.flatMap((row) => row.idleKeys), [safeRows]);
+  const reviewKeys = useMemo(() => reviewRows.flatMap((row) => row.idleKeys), [reviewRows]);
   const advice = report?.advice ?? [];
   const growth = useMemo(
     () => new Map((scanned?.growth ?? []).map((entry) => [entry.ruleId, entry.bytes])),
@@ -138,8 +164,10 @@ export function App() {
   const size = safe.size + review.size;
   const mode: Mode = settings?.mode ?? "delete";
   const working = cleaning !== null;
+  const locked = working || scanning;
 
   const onToggle = useCallback((keys: string[]) => {
+    if (busy.current || keys.length === 0) return;
     touched.current = true;
     setResult(null);
     setSelected((current) => toggle(current, keys));
@@ -147,31 +175,36 @@ export function App() {
 
   /** Remembers a decision and shows its effect at once, without a new scan. */
   const choose = useCallback(
-    async ({ key, label, list, itemKeys }: Choice) => {
-      const next: Choices = { always: { ...choices.always }, never: { ...choices.never } };
+    async (choice: Choice) => {
+      if (choicePending.current) return;
+      choicePending.current = true;
+      const { key, label, list } = choice;
+      const next: Choices = {
+        always: { ...choices.always },
+        never: { ...choices.never },
+        folders: { ...choices.folders },
+      };
+      // Tracking and preservation can change which rule owns an overlapping path.
+      const tracking = list === "folders" || key in choices.folders;
+      const preservation = list === "never" || key in choices.never;
       delete next.always[key];
       delete next.never[key];
+      delete next.folders[key];
       if (list) next[list][key] = label;
       setResult(null);
       try {
         const updated = await api.setChoices(next);
         setChoices(next);
-        if (updated && !busy.current) adopt(updated);
-        // Something the user just chose to always clean should be ticked now,
-        // and something they stopped always cleaning is their call again.
-        setSelected((current) => {
-          const next = new Set(current);
-          for (const item of itemKeys) {
-            if (list === "always") next.add(item);
-            else next.delete(item);
-          }
-          return next;
-        });
+        if (updated && !busy.current) adopt(updated, choice);
+        if (tracking) api.getRuleWarnings().then(setWarnings, () => {});
+        if (tracking || preservation || busy.current) void rescan(true);
       } catch (cause) {
         setError(String(cause));
+      } finally {
+        choicePending.current = false;
       }
     },
-    [choices, adopt],
+    [choices, adopt, rescan],
   );
   const choiceApi = useMemo(() => ({ choices, choose }), [choices, choose]);
 
@@ -185,18 +218,23 @@ export function App() {
   };
 
   async function runClean() {
-    if (!report || working) return;
+    if (!report || busy.current || choicePending.current) return;
     const selections = toSelections(report, selected);
     const sizes = new Map<string, number>();
     const names = new Map<string, string>();
+    const activePaths: string[] = [];
     for (const rule of report.rules)
       for (const target of rule.targets)
         for (const item of target.items) {
           sizes.set(item.path, item.size);
           names.set(item.path, rule.name);
+          if (item.recent && selected.has(itemKey(rule.id, target.id, item.path))) {
+            activePaths.push(item.path);
+          }
         }
     const total = selections.reduce((sum, selection) => sum + selection.paths.length, 0);
     setConfirming(false);
+    if (total === 0) return;
     setResult(null);
     setError(null);
     setCleaning({ done: 0, total, name: "" });
@@ -212,18 +250,18 @@ export function App() {
       if (latest) setCleaning(latest);
     };
     try {
-      const outcomes = await api.clean(selections, mode, (step) => {
+      const outcomes = await api.clean(selections, activePaths, mode, (step) => {
         if (step.removed) removed.add(step.path);
         latest = { done: step.done, total: step.total, name: names.get(step.path) ?? "" };
         frame ||= requestAnimationFrame(flush);
       });
-      cancelAnimationFrame(frame);
       const ok = outcomes.filter((outcome) => !outcome.error);
+      cancelAnimationFrame(frame);
       setGone(new Set(ok.map((outcome) => outcome.path)));
       const bytes = (list: typeof ok) =>
         list.reduce((sum, outcome) => sum + (sizes.get(outcome.path) ?? 0), 0);
       setResult({
-        freed: bytes(ok.filter((outcome) => !outcome.trashed)),
+        deleted: bytes(ok.filter((outcome) => !outcome.trashed)),
         trashed: bytes(ok.filter((outcome) => outcome.trashed)),
         failures: outcomes.filter((outcome) => outcome.error),
       });
@@ -231,6 +269,7 @@ export function App() {
     } catch (cause) {
       setError(String(cause));
     } finally {
+      cancelAnimationFrame(frame);
       busy.current = false;
       setCleaning(null);
     }
@@ -238,8 +277,7 @@ export function App() {
     void rescan();
   }
 
-  const freedSoFar = scanned && report ? scanned.report.size - report.size : 0;
-  const free = (disk?.free ?? 0) + (working && mode === "delete" ? freedSoFar : 0);
+  const free = disk?.free ?? 0;
   const threshold = settings?.alert ? settings.thresholdGb * 1e9 : null;
   const usage = {
     total: disk?.total ?? 0,
@@ -263,6 +301,19 @@ export function App() {
             nospace
           </span>
           <div className="tools">
+            <div className="segmented compact" role="tablist" aria-label="View">
+              {(["clean", "map"] as const).map((name) => (
+                <button
+                  key={name}
+                  role="tab"
+                  aria-selected={view === name}
+                  className={view === name ? "on" : ""}
+                  onClick={() => setView(name)}
+                >
+                  {name === "clean" ? "Clean" : "Disk map"}
+                </button>
+              ))}
+            </div>
             <button
               className={`icon-button ${scanning ? "spinning" : ""}`}
               title="Scan again (⌘R)"
@@ -287,12 +338,35 @@ export function App() {
           scannedAt={scanned?.at ?? null}
           scanning={scanning}
           low={threshold !== null && disk !== null && free < threshold}
-          onJump={(lane) => groups.current[lane]?.scrollIntoView({ behavior: "smooth" })}
+          hasAdvice={advice.length > 0}
+          onJump={(lane) => {
+            setView("clean");
+            requestAnimationFrame(() => groups.current[lane]?.scrollIntoView({ behavior: "smooth" }));
+          }}
         />
         {scanning && <i className="scan-line" style={{ width: `${scanPercent}%` }} />}
       </header>
 
-      <main className={`list ${working ? "working" : ""}`}>
+      <DiskMap
+        visible={view === "map"}
+        suspended={locked}
+        revision={mapRevision}
+        report={report}
+        disk={disk}
+        tracked={choices.folders}
+        onTrack={(key, label, on) =>
+          void choose({ key, label, list: on ? "folders" : null, itemKeys: [] })
+        }
+        onReview={(keys) => {
+          if (busy.current || !report) return;
+          touched.current = true;
+          setResult(null);
+          setSelected((current) => new Set([...current, ...keep(new Set(keys), report)]));
+          setView("clean");
+        }}
+        onTrashed={() => void rescan(true)}
+      />
+      <main className={`list ${working ? "working" : ""}`} hidden={view !== "clean"}>
         {error && (
           <p className="notice error" role="alert">
             {error}
@@ -330,18 +404,18 @@ export function App() {
               size={usage.safe.size}
               ref={(node) => void (groups.current.safe = node)}
               check={{
-                state: checkState(selected, safeRows.flatMap((row) => row.keys)),
-                disabled: working,
-                onToggle: () => onToggle(safeRows.flatMap((row) => row.keys)),
+                state: checkState(selected, safeKeys),
+                disabled: locked || safeKeys.length === 0,
+                onToggle: () => onToggle(safeKeys),
               }}
             >
               {safeRows.map((row) => (
                 <Row
                   key={`${row.rule.id}/${row.target.id}`}
                   row={row}
-                  state={checkState(selected, row.keys)}
+                  state={checkState(selected, row.idleKeys)}
                   growth={growth.get(row.rule.id) ?? 0}
-                  disabled={working}
+                  disabled={locked}
                   onToggle={onToggle}
                 />
               ))}
@@ -353,18 +427,18 @@ export function App() {
               size={usage.review.size}
               ref={(node) => void (groups.current.review = node)}
               check={{
-                state: checkState(selected, reviewRows.flatMap((row) => row.keys)),
-                disabled: working,
-                onToggle: () => onToggle(reviewRows.flatMap((row) => row.keys)),
+                state: checkState(selected, reviewKeys),
+                disabled: locked || reviewKeys.length === 0,
+                onToggle: () => onToggle(reviewKeys),
               }}
             >
               {reviewRows.map((row) => (
                 <Row
                   key={`${row.rule.id}/${row.target.id}`}
                   row={row}
-                  state={checkState(selected, row.keys)}
+                  state={checkState(selected, row.idleKeys)}
                   growth={growth.get(row.rule.id) ?? 0}
-                  disabled={working}
+                  disabled={locked}
                   onToggle={onToggle}
                 />
               ))}
@@ -385,13 +459,14 @@ export function App() {
         )}
       </main>
 
-      <Footer
+      {view === "clean" && <Footer
         count={count}
         size={size}
         cleaning={cleaning}
         result={result}
+        disabled={locked}
         onClean={() => setConfirming(true)}
-      />
+      />}
 
       {panel && settings && (
         <SettingsPanel

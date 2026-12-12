@@ -11,6 +11,7 @@ mod clean;
 mod discover;
 mod env;
 mod error;
+pub mod map;
 mod registry;
 mod rule;
 pub mod safety;
@@ -18,8 +19,10 @@ mod scan;
 mod size;
 
 pub use advice::Advice;
-pub use choices::Choices;
-pub use clean::{clean, CleanProgress, Mode, Outcome, Selection};
+pub use choices::{save_json, Choices};
+pub use clean::{
+    clean, clean_bulk, clean_reviewed, trash, CleanProgress, Mode, Outcome, Selection,
+};
 pub use discover::discover;
 pub use env::{Env, Os, ALLOWED_VARS};
 pub use error::Error;

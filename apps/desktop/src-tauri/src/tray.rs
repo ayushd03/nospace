@@ -12,7 +12,8 @@ use tauri::{AppHandle, Emitter, Manager, Wry};
 const ID: &str = "main";
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let (menu, _) = build(app)?;
+    let summary = summary(app);
+    let menu = build(app, &summary)?;
     TrayIconBuilder::with_id(ID)
         .icon_templated(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
         .tooltip("nospace")
@@ -20,7 +21,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "clean" => monitor::quick_clean(app),
-            "scan" => {
+            "scan" if app.state::<Arc<Core>>().ensure_choices().is_ok() => {
                 let app = app.clone();
                 std::thread::spawn(move || {
                     crate::run_scan(&app, false);
@@ -32,6 +33,9 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             _ => {}
         })
         .build(app)?;
+    if summary.title.is_none() {
+        *crate::lock(&app.state::<Arc<Core>>().tray_text) = summary.text;
+    }
     Ok(())
 }
 
@@ -41,15 +45,16 @@ pub fn refresh(app: &AppHandle) {
     let Some(tray) = app.tray_by_id(ID) else {
         return;
     };
-    let Ok((menu, summary)) = build(app) else {
+    let summary = summary(app);
+    let core = app.state::<Arc<Core>>();
+    if *crate::lock(&core.tray_text) == summary.text {
+        return;
+    }
+    let Ok(menu) = build(app, &summary) else {
         return;
     };
-    let core = app.state::<Arc<Core>>();
-    let mut shown = core.tray_text.lock().unwrap_or_else(|e| e.into_inner());
-    if *shown != summary.text {
-        let _ = tray.set_menu(Some(menu));
-        let _ = tray.set_title(summary.title.as_deref());
-        *shown = summary.text;
+    if tray.set_menu(Some(menu)).is_ok() && tray.set_title(summary.title.as_deref()).is_ok() {
+        *crate::lock(&core.tray_text) = summary.text;
     }
 }
 
@@ -58,14 +63,19 @@ struct Summary {
     text: String,
     /// Shown next to the icon, only while space is low.
     title: Option<String>,
+    status: String,
+    clean: String,
+    warning: Option<String>,
+    can_clean: bool,
+    cleaning: bool,
 }
 
-fn build(app: &AppHandle) -> tauri::Result<(Menu<Wry>, Summary)> {
+fn summary(app: &AppHandle) -> Summary {
     let core = app.state::<Arc<Core>>();
     let settings = core.settings();
     let disk = disk_info(&core.env.home).ok();
-    let safe = core
-        .latest()
+    let safe = crate::lock(&core.latest)
+        .as_ref()
         .map_or(0, |scanned| scanned.report.size_of(Safety::Safe));
     let cleaning = core.cleaning.load(Ordering::SeqCst);
     let low = settings.alert && disk.is_some_and(|disk| disk.free < settings.threshold());
@@ -82,32 +92,50 @@ fn build(app: &AppHandle) -> tauri::Result<(Menu<Wry>, Summary)> {
     };
     let warning = low.then(|| format!("Below your {} GB alert level", settings.threshold_gb));
 
+    Summary {
+        text: format!("{status}|{clean}|{warning:?}"),
+        title: disk.filter(|_| low).map(|disk| size(disk.free)),
+        status,
+        clean,
+        warning,
+        can_clean: safe > 0 && !cleaning,
+        cleaning,
+    }
+}
+
+fn build(app: &AppHandle, summary: &Summary) -> tauri::Result<Menu<Wry>> {
     let menu = Menu::new(app)?;
     let none = None::<&str>;
-    menu.append(&MenuItem::with_id(app, "status", &status, false, none)?)?;
-    if let Some(warning) = &warning {
+    menu.append(&MenuItem::with_id(
+        app,
+        "status",
+        &summary.status,
+        false,
+        none,
+    )?)?;
+    if let Some(warning) = &summary.warning {
         menu.append(&MenuItem::with_id(app, "low", warning, false, none)?)?;
     }
     menu.append(&PredefinedMenuItem::separator(app)?)?;
     menu.append(&MenuItem::with_id(
         app,
         "clean",
-        &clean,
-        safe > 0 && !cleaning,
+        &summary.clean,
+        summary.can_clean,
         none,
     )?)?;
     menu.append(&MenuItem::with_id(
-        app, "scan", "Scan Now", !cleaning, none,
+        app,
+        "scan",
+        "Scan Now",
+        !summary.cleaning,
+        none,
     )?)?;
     menu.append(&MenuItem::with_id(app, "open", "Open nospace", true, none)?)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
     menu.append(&MenuItem::with_id(app, "quit", "Quit nospace", true, none)?)?;
 
-    let summary = Summary {
-        text: format!("{status}|{clean}|{warning:?}"),
-        title: disk.filter(|_| low).map(|disk| size(disk.free)),
-    };
-    Ok((menu, summary))
+    Ok(menu)
 }
 
 /// Decimal units, as the operating system shows them.

@@ -5,7 +5,7 @@ category = "dev-tool"
 [[targets]]
 id = "browsers"
 name = "Downloaded browsers"
-safety = "safe"
+safety = "caution"
 impact = "Run `npx playwright install` before the next test run."
 paths.macos = ["~/Library/Caches/ms-playwright"]
 paths.linux = ["~/.cache/ms-playwright"]

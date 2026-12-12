@@ -26,7 +26,8 @@ rules/*.toml ──▶ Registry ──▶ scan ──▶ Report ──▶ user p
 | `env` | The machine being scanned: OS, home folder, allowed variables. Passed in explicitly so tests can fake it. |
 | `safety` | Pattern validation and the pre-delete path guard. |
 | `discover` | Turns a target into concrete paths, per strategy. |
-| `size` | Measures disk usage without following symlinks. |
+| `size` | Measures allocated blocks without following symlinks or crossing Unix device boundaries. |
+| `map` | Measures directories on the home volume and shares hard-link accounting across siblings. Small root lists stream as folders finish. Child listings arrive sorted in one response, not one event per file. |
 | `scan` | Runs discovery and sizing in parallel, lets specific rules win over `fallback` ones, drops items nested inside other items, and builds the `Report`. |
 | `apps` | Asks Spotlight which apps are installed and when each was last opened. Backs the `unused-apps` and `app-leftovers` strategies. macOS only. |
 | `choices` | The user's "Always clean" and "Never clean" lists, applied to a report after every scan. |
@@ -43,7 +44,7 @@ rules/*.toml ──▶ Registry ──▶ scan ──▶ Report ──▶ user p
 | `settings` | Preferences, stored as JSON in the config folder. |
 | `history` | Per-rule sizes from an earlier scan, so a scan can say what grew. |
 
-The shell holds no cleanup logic. Unattended cleaning is `Report::selections(Safety::Safe)` passed to the core's `clean`.
+The shell passes `Report::selections(Safety::Safe)` to `clean_bulk` for unattended cleaning. The engine rechecks recency and safety before removing each item.
 
 ## Desktop UI
 
@@ -63,13 +64,13 @@ These hold regardless of what a rule file or the UI says. Changes that weaken on
 
 1. **`scan` is read-only.**
 2. **`clean` only removes what a rule currently reports.** It re-runs discovery for the target and ignores any path that is not in the result. The UI sends back paths, but it cannot name new ones.
-3. **Every path passes `safety::check_deletable` right before deletion.** It must resolve to somewhere strictly inside the home folder or an allowed variable, and may not be a protected folder. Under `/Applications` it must be a whole `.app` directly inside the folder.
+3. **Every path passes the shared path guard before removal.** It must resolve inside home or an allowed location. The guard excludes protected folders, app interiors and other owners' items outside home. Under `/Applications` it accepts whole `.app` bundles directly inside the folder.
 4. **Patterns are validated at load time.** A bad built-in rule fails the test suite; a bad user rule is skipped with a warning.
 5. **Symlinks are not followed** when measuring or deleting.
 6. **Git worktrees are removed by git, without `--force`.**
 7. **The user's own files only ever go to the trash.** That is `large-files` and every `personal` target. Items already in the Trash are deleted, since moving them again frees nothing.
-8. **`report` targets and `advice` only measure.** `clean` refuses a `report` target outright, so absolute paths there are safe.
-9. **Unattended cleaning only touches the safe lane.** The menu bar action and automatic cleaning never remove a `caution` item. Only the user's own "Always clean" choice moves one there.
+8. **Read-only and Never clean paths are preserved.** Rule cleanup and the disk map also reject paths that contain or lie inside a preserved location.
+9. **Unattended cleanup skips active items.** Menu bar and automatic cleanup also require the safe lane. CLI cleanup can include inactive caution items explicitly.
 10. **Outside the home folder, only the user's own files are offered.** Files owned by root or another user are dropped during discovery.
 11. **Without Full Disk Access, locked targets are skipped, not guessed at.** They are named in one advice entry instead.
 
@@ -87,6 +88,6 @@ These hold regardless of what a rule file or the UI says. Changes that weaken on
 - **Sizes are disk blocks, hard links counted once.** This matches what deletion frees more closely than file lengths do. Caches that share files with live environments (uv, pnpm) can still free less than shown; their `impact` text says so.
 - **Permanent delete is the default.** The point is to free space now, and `safe` items rebuild. Trash is a toggle for cautious runs. Removing an app follows the same toggle, since its settings stay and a reinstall picks them up.
 - **Specific rules beat catch-alls.** A `fallback` target such as "every app cache" yields to any rule that knows the app, so the user sees "Spotify, Streaming cache" instead of a folder name.
-- **Choices are keyed by path or by `rule/target`.** A whole row or a single folder can be trusted or hidden, and the key survives rule edits that keep the ids.
+- **Choices are keyed by path or by `rule/target`.** A whole row or a single folder can be trusted or hidden, and the key survives rule edits that keep the ids. Choices and settings are written to a temporary file and atomically replaced. A missing choices file means first use; an unreadable or malformed one pauses cleanup rather than silently discarding exclusions.
 - **The watch is cheap.** Checking free space is one system call every 30 seconds. A scan runs only when an alert is due or the last scan is over an hour old.
 - **Speed comes from parallel walks.** Home-folder searches, sizing and deletion all fan out across sub-folders with rayon, and a file is only inspected when the answer depends on it.

@@ -22,7 +22,7 @@ export function Group({ lane, size, check, ref, children }: Props) {
         {check ? <Check label={`All of ${label}`} {...check} /> : <span className="check-gap" />}
         <h2>{label}</h2>
         <span className="group-note">{note}</span>
-        <span className="group-size">{formatSize(size)}</span>
+        <span className="group-size">{lane === "action" && size === 0 ? "Size varies" : formatSize(size)}</span>
       </header>
       <ul className="rows">{children}</ul>
     </section>

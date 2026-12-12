@@ -1,12 +1,12 @@
 id = "stale-builds"
-name = "Idle project builds"
+name = "Project builds"
 category = "project"
 
 [[targets]]
 id = "artifacts"
 name = "Dependencies and build output"
 safety = "caution"
-impact = "Removes installed dependencies and build output from projects untouched for 30 days. Source code stays; reinstall or rebuild when you return to a project."
+impact = "Removes installed dependencies and build output. Source code stays; reinstall or rebuild when you return to a project. Projects touched in the last 30 days are marked active and never ticked for you."
 paths.all = [
   "~",
   # Agent worktrees live in hidden folders that a home search skips.
@@ -16,6 +16,7 @@ paths.all = [
   "~/*/*/.worktrees",
 ]
 min_age_days = 30
+show_recent = true
 
 [targets.strategy]
 kind = "project-artifacts"

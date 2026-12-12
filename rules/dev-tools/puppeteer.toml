@@ -5,6 +5,6 @@ category = "dev-tool"
 [[targets]]
 id = "browsers"
 name = "Downloaded browsers"
-safety = "safe"
+safety = "caution"
 impact = "Puppeteer downloads its browser again on the next install."
 paths.all = ["~/.cache/puppeteer"]

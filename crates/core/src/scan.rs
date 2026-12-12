@@ -1,23 +1,32 @@
 use crate::advice::{self, Advice, MIN_ADVICE_SIZE};
 use crate::choices::Choices;
 use crate::clean::{Outcome, Selection};
-use crate::discover::discover;
+use crate::discover::{discover, is_recent, item_last_used};
 use crate::env::Env;
 use crate::registry::Registry;
 use crate::rule::{Category, Rule, Safety, Strategy, Target};
-use crate::size::size_of;
+use crate::safety::{PathGuard, ProtectedPaths};
+use crate::size::usage_of;
 use rayon::prelude::*;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::time::UNIX_EPOCH;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Item {
     pub path: PathBuf,
     pub size: u64,
     /// The target's safety, unless the user chose to always clean this item.
+    /// Recent items are always `Caution`.
     pub safety: Safety,
+    /// When it was last worked on, in Unix milliseconds. For a build folder,
+    /// when its project was.
+    pub modified: Option<u64>,
+    /// Newer than the target's `min_age_days`: shown, but never preselected,
+    /// promoted by an "always clean" choice, or cleaned unattended.
+    pub recent: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -71,10 +80,11 @@ impl Report {
     }
 
     /// Everything found at one safety level, ready to pass to `clean`. This
-    /// is how a front end cleans without asking the user to pick items.
+    /// is how a front end cleans without asking the user to pick items, so
+    /// recent items are left out: only a user picking them one by one removes them.
     pub fn selections(&self, safety: Safety) -> Vec<Selection> {
         let mut selections: Vec<Selection> = Vec::new();
-        for (rule, target, item) in self.items(safety) {
+        for (rule, target, item) in self.items(safety).filter(|(_, _, item)| !item.recent) {
             match selections.last_mut() {
                 Some(last) if last.rule_id == rule.id && last.target_id == target.id => {
                     last.paths.push(item.path.clone())
@@ -89,7 +99,8 @@ impl Report {
         selections
     }
 
-    /// Bytes the removed paths occupied, going by the sizes in this report.
+    /// Bytes occupied by permanently deleted paths according to this report.
+    /// Shared blocks and snapshots can make the actual gain smaller.
     pub fn freed(&self, outcomes: &[Outcome]) -> u64 {
         let sizes: HashMap<&PathBuf, u64> = self
             .rules
@@ -100,7 +111,7 @@ impl Report {
             .collect();
         outcomes
             .iter()
-            .filter(|outcome| outcome.error.is_none())
+            .filter(|outcome| outcome.error.is_none() && !outcome.trashed)
             .filter_map(|outcome| sizes.get(&outcome.path))
             .sum()
     }
@@ -108,14 +119,30 @@ impl Report {
     /// Applies the user's standing choices: hides what they never want
     /// cleaned and moves what they always want cleaned into the safe lane.
     pub fn apply(&mut self, choices: &Choices) {
+        let mut protected = ProtectedPaths::default();
+        for path in choices.never_paths() {
+            protected.insert(path.to_path_buf());
+        }
+        for rule in &self.rules {
+            for target in &rule.targets {
+                if choices
+                    .never
+                    .contains_key(&format!("{}/{}", rule.id, target.id))
+                {
+                    for item in &target.items {
+                        protected.insert(item.path.clone());
+                    }
+                }
+            }
+        }
         for rule in &mut self.rules {
             for target in &mut rule.targets {
                 let row = format!("{}/{}", rule.id, target.id);
-                target
-                    .items
-                    .retain(|item| !choices.never_cleans(&row, &item.path));
+                target.items.retain(|item| {
+                    !choices.never_cleans(&row, &item.path) && !protected.overlaps(&item.path)
+                });
                 for item in &mut target.items {
-                    if choices.always_cleans(&row, &item.path) {
+                    if !item.recent && choices.always_cleans(&row, &item.path) {
                         item.safety = Safety::Safe;
                     }
                 }
@@ -165,6 +192,7 @@ enum Found {
 
 /// Read-only: measures what each rule would remove. Never deletes.
 pub fn scan(registry: &Registry, env: &Env, on_progress: &(dyn Fn(Progress) + Sync)) -> Report {
+    let guard = registry.cleanup_guard(env);
     let total = registry.rules().len();
     let done = AtomicUsize::new(0);
     let found = AtomicU64::new(0);
@@ -175,7 +203,7 @@ pub fn scan(registry: &Registry, env: &Env, on_progress: &(dyn Fn(Progress) + Sy
             let results: Vec<Found> = rule
                 .targets
                 .par_iter()
-                .map(|target| scan_target(env, rule, target))
+                .map(|target| scan_target(env, rule, target, &guard))
                 .collect();
             let mut targets = Vec::new();
             let mut advice = Vec::new();
@@ -276,16 +304,31 @@ fn items(rules: &[RuleReport]) -> impl Iterator<Item = (&TargetReport, &Item)> {
         .flat_map(|target| target.items.iter().map(move |item| (target, item)))
 }
 
-fn scan_target(env: &Env, rule: &Rule, target: &Target) -> Found {
+fn scan_target(env: &Env, rule: &Rule, target: &Target, guard: &PathGuard<'_>) -> Found {
     if target.needs_full_disk_access && !env.full_disk_access {
         return Found::Locked;
     }
+    let read_only = matches!(target.strategy, Strategy::Report { .. });
     let mut items: Vec<Item> = discover(env, target)
         .into_par_iter()
-        .map(|path| Item {
-            size: size_of(&path),
-            path,
-            safety: target.safety,
+        .filter(|path| read_only || guard.check_path(path).is_ok())
+        .map(|path| {
+            let usage = usage_of(&path);
+            let used = item_last_used(target, &path, &usage);
+            let recent = is_recent(target, used);
+            Item {
+                size: usage.bytes,
+                path,
+                safety: if recent {
+                    Safety::Caution
+                } else {
+                    target.safety
+                },
+                modified: used
+                    .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+                    .map(|age| age.as_millis() as u64),
+                recent,
+            }
         })
         .filter(|item| item.size > 0)
         .collect();

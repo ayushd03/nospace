@@ -38,7 +38,12 @@ pub fn discover(env: &Env, target: &Target) -> Vec<PathBuf> {
         .filter(|path| !excluded.iter().any(|pattern| pattern.matches_path(path)))
         .filter(|path| read_only || path.starts_with(&env.home) || owned_by(path, owner))
         .collect();
-    let min_age = target.min_age_days;
+    // Recent items are labelled by `scan` instead of hidden here.
+    let min_age = if target.show_recent {
+        0
+    } else {
+        target.min_age_days
+    };
     match &target.strategy {
         Strategy::Report { .. } => matches,
         Strategy::UnusedApps => crate::apps::unused(matches, min_age),
@@ -99,8 +104,7 @@ pub fn discover(env: &Env, target: &Target) -> Vec<PathBuf> {
 /// files are offered: anything else could not be removed without a password.
 #[cfg(unix)]
 fn owned_by(path: &Path, owner: Option<u32>) -> bool {
-    use std::os::unix::fs::MetadataExt;
-    owner.is_some_and(|uid| fs::symlink_metadata(path).is_ok_and(|meta| meta.uid() == uid))
+    fs::symlink_metadata(path).is_ok_and(|meta| metadata_owned_by(&meta, owner))
 }
 
 #[cfg(not(unix))]
@@ -109,14 +113,25 @@ fn owned_by(_path: &Path, _owner: Option<u32>) -> bool {
 }
 
 #[cfg(unix)]
-fn home_owner(env: &Env) -> Option<u32> {
+pub(crate) fn home_owner(env: &Env) -> Option<u32> {
     use std::os::unix::fs::MetadataExt;
     fs::metadata(&env.home).ok().map(|meta| meta.uid())
 }
 
 #[cfg(not(unix))]
-fn home_owner(_env: &Env) -> Option<u32> {
+pub(crate) fn home_owner(_env: &Env) -> Option<u32> {
     None
+}
+
+#[cfg(unix)]
+pub(crate) fn metadata_owned_by(meta: &fs::Metadata, owner: Option<u32>) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    owner == Some(meta.uid())
+}
+
+#[cfg(not(unix))]
+pub(crate) fn metadata_owned_by(_meta: &fs::Metadata, _owner: Option<u32>) -> bool {
+    true
 }
 
 /// Overlapping search roots can report the same path twice.
@@ -130,11 +145,46 @@ fn modified(path: &Path) -> Option<SystemTime> {
     fs::symlink_metadata(path).ok()?.modified().ok()
 }
 
+/// When `path` was last worked on: the newest change to it or to anything
+/// directly inside it. Deeper changes are missed, which is fine for a hint.
+pub(crate) fn last_used(path: &Path) -> Option<SystemTime> {
+    let own = modified(path);
+    if !fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir()) {
+        return own;
+    }
+    let Ok(entries) = fs::read_dir(path) else {
+        return own;
+    };
+    entries
+        .flatten()
+        .filter_map(|entry| entry.metadata().ok()?.modified().ok())
+        .chain(own)
+        .max()
+}
+
+pub(crate) fn item_last_used(
+    target: &Target,
+    path: &Path,
+    usage: &crate::size::Usage,
+) -> Option<SystemTime> {
+    if usage.incomplete && target.show_recent {
+        return None;
+    }
+    if matches!(target.strategy, Strategy::ProjectArtifacts { .. }) {
+        return usage.newest.max(path.parent().and_then(last_used));
+    }
+    usage.newest
+}
+
+pub(crate) fn is_recent(target: &Target, used: Option<SystemTime>) -> bool {
+    target.show_recent && !aged(used, target.min_age_days)
+}
+
 fn old_enough(path: &Path, min_age_days: u32) -> bool {
     min_age_days == 0 || aged(modified(path), min_age_days)
 }
 
-fn aged(modified: Option<SystemTime>, min_age_days: u32) -> bool {
+pub(crate) fn aged(modified: Option<SystemTime>, min_age_days: u32) -> bool {
     modified
         .and_then(|time| time.elapsed().ok())
         .is_some_and(|age| age.as_secs() >= u64::from(min_age_days) * 86_400)
@@ -154,13 +204,30 @@ fn git(dir: &Path, args: &[&str]) -> Option<Vec<u8>> {
 /// `git status` reports no modified or untracked files.
 fn is_clean_worktree(path: &Path) -> bool {
     path.join(".git").is_file()
-        && git(path, &["status", "--porcelain"]).is_some_and(|out| out.is_empty())
+        && git(path, &["status", "--porcelain", "--untracked-files=normal"])
+            .is_some_and(|out| out.is_empty())
 }
 
-/// True when git tracks files inside `project/name`, e.g. a committed `dist/`.
-/// Such a folder is source, not build output.
-fn has_tracked_files(project: &Path, name: &str) -> bool {
-    git(project, &["ls-files", "--", name]).is_some_and(|out| !out.is_empty())
+fn untracked_artifacts(project: &Path, mut names: Vec<String>) -> Vec<String> {
+    names.retain(|name| matches!(project.join(name).join(".git").try_exists(), Ok(false)));
+    if names.is_empty()
+        || project
+            .ancestors()
+            .all(|dir| matches!(dir.join(".git").try_exists(), Ok(false)))
+    {
+        return names;
+    }
+    let mut args = vec!["--literal-pathspecs", "ls-files", "-z", "--"];
+    args.extend(names.iter().map(String::as_str));
+    let Some(files) = git(project, &args) else {
+        return Vec::new();
+    };
+    let tracked: std::collections::HashSet<_> = files
+        .split(|byte| *byte == 0)
+        .filter_map(|file| file.split(|byte| *byte == b'/').next())
+        .collect();
+    names.retain(|name| !tracked.contains(name.as_bytes()));
+    names
 }
 
 /// Sub-folders worth descending into during a home-folder search.
@@ -196,13 +263,15 @@ fn find_artifacts(
                 .any(|a| a.dir == name && dir.join(&a.marker).exists());
             if proven {
                 hits.push(name);
+                continue;
             }
-            continue;
         }
         if is_dir && is_searchable(&name) {
             subdirs.push(entry.path());
         }
-        siblings.push(entry);
+        if min_age_days > 0 {
+            siblings.push(entry);
+        }
     }
     let mut found = Vec::new();
     // Any recently touched sibling means the project is in use. Only worth
@@ -214,8 +283,8 @@ fn find_artifacts(
     };
     if !hits.is_empty() && stale() {
         found.extend(
-            hits.iter()
-                .filter(|name| !has_tracked_files(dir, name))
+            untracked_artifacts(dir, hits)
+                .into_iter()
                 .map(|name| dir.join(name)),
         );
     }

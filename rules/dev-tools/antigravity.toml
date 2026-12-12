@@ -6,7 +6,8 @@ category = "dev-tool"
 id = "old-conversations"
 name = "Conversations older than 30 days"
 safety = "caution"
-impact = "Permanently removes old agent conversations and their saved working files. You can no longer reopen or search them."
+personal = true
+impact = "Moves old conversations and their saved working files to the Trash. You can no longer reopen or search them in the app."
 paths.all = [
   "~/.gemini/antigravity/conversations/*",
   "~/.gemini/antigravity/brain/*",
