@@ -492,12 +492,17 @@ button.key:hover {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 16px 16px;
+  padding: 0 16px 20px;
+  scrollbar-gutter: stable;
   scroll-padding-top: 0;
 }
 
 .list.working {
   pointer-events: none;
+}
+
+.group {
+  margin-top: 6px;
 }
 
 .group-head {
@@ -506,16 +511,53 @@ button.key:hover {
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 38px;
-  padding: 6px 12px 0;
+  gap: 8px;
+  height: 40px;
+  padding: 0 4px 0 12px;
   background: var(--bg);
   border-bottom: 1px solid var(--line);
+}
+
+.group-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px 0 4px;
+  text-align: left;
+  border-radius: 7px;
+}
+
+.group-toggle:hover {
+  background: var(--hover);
+}
+
+.group-twist {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  color: var(--ink-3);
+}
+
+.group-twist .icon {
+  transition: transform 0.18s var(--ease);
+  transform: rotate(90deg);
+}
+
+.group.collapsed .group-twist .icon {
+  transform: none;
+}
+
+.group-toggle:hover .group-twist {
+  color: var(--ink);
 }
 
 .group-head h2 {
   font-size: 12px;
   font-weight: 650;
+  white-space: nowrap;
 }
 
 .group-head h2::before {
@@ -536,6 +578,19 @@ button.key:hover {
   background: var(--action);
 }
 
+.group-count {
+  flex: none;
+  min-width: 18px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 17px;
+  text-align: center;
+  color: var(--ink-2);
+  background: var(--hover);
+  border-radius: 9px;
+}
+
 .group-note {
   flex: 1;
   min-width: 0;
@@ -547,21 +602,24 @@ button.key:hover {
 }
 
 .group-size {
+  flex: none;
   font-size: 12px;
   font-weight: 650;
 }
 
 .rows {
-  padding: 4px 0 10px;
+  padding: 4px 0 8px;
+  animation: reveal 0.18s var(--ease);
 }
 
 .row-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 36px;
+  height: 40px;
   padding: 0 8px 0 12px;
-  border-radius: 7px;
+  border-radius: 8px;
+  cursor: pointer;
 }
 
 .row-head:hover {
@@ -630,8 +688,18 @@ button.key:hover {
   transform: rotate(90deg);
 }
 
+.row.open > .row-head {
+  background: var(--hover);
+}
+
+.row.advice .row-head,
 .row.advice .row-head:hover {
   background: none;
+  cursor: default;
+}
+
+.row-head:hover .twist {
+  color: var(--ink);
 }
 
 .row.advice .button {
@@ -722,7 +790,9 @@ button.key:hover {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 28px;
+  height: 30px;
+  padding-right: 4px;
+  border-radius: 6px;
   font-size: 12px;
 }
 
@@ -748,8 +818,14 @@ button.key:hover {
   text-overflow: ellipsis;
 }
 
+.items li:hover {
+  background: var(--hover);
+}
+
 .item-size {
   flex: none;
+  min-width: 60px;
+  text-align: right;
   color: var(--ink-2);
 }
 
