@@ -518,8 +518,16 @@ button.key:hover {
   border-bottom: 1px solid var(--line);
 }
 
+.group-title {
+  font-size: 12px;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
 .group-toggle {
   flex: 1;
+  cursor: pointer;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -554,13 +562,13 @@ button.key:hover {
   color: var(--ink);
 }
 
-.group-head h2 {
+.group-label {
   font-size: 12px;
   font-weight: 650;
   white-space: nowrap;
 }
 
-.group-head h2::before {
+.group-label::before {
   content: "";
   display: inline-block;
   width: 7px;
@@ -570,11 +578,11 @@ button.key:hover {
   background: var(--safe);
 }
 
-.group.review h2::before {
+.group.review .group-label::before {
   background: var(--review);
 }
 
-.group.action h2::before {
+.group.action .group-label::before {
   background: var(--action);
 }
 

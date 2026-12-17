@@ -19,7 +19,7 @@ import { type Choice, ChoiceContext } from "./components/ChoiceMenu";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { DiskMap } from "./components/DiskMap";
 import { type Cleaning, type CleanResult, Footer } from "./components/Footer";
-import { Group } from "./components/Group";
+import { EXPAND_EVENT, Group } from "./components/Group";
 import { Icon } from "./components/Icon";
 import { Overview } from "./components/Overview";
 import { Row, SelectionContext } from "./components/Row";
@@ -341,6 +341,7 @@ export function App() {
           hasAdvice={advice.length > 0}
           onJump={(lane) => {
             setView("clean");
+            window.dispatchEvent(new CustomEvent(EXPAND_EVENT, { detail: lane }));
             requestAnimationFrame(() => groups.current[lane]?.scrollIntoView({ behavior: "smooth" }));
           }}
         />
@@ -402,6 +403,8 @@ export function App() {
             <Group
               lane="safe"
               size={usage.safe.size}
+              count={safeRows.length}
+              picked={safe.count}
               ref={(node) => void (groups.current.safe = node)}
               check={{
                 state: checkState(selected, safeKeys),
@@ -425,6 +428,8 @@ export function App() {
             <Group
               lane="review"
               size={usage.review.size}
+              count={reviewRows.length}
+              picked={review.count}
               ref={(node) => void (groups.current.review = node)}
               check={{
                 state: checkState(selected, reviewKeys),
@@ -450,6 +455,7 @@ export function App() {
           <Group
             lane="action"
             size={usage.action}
+            count={advice.length}
             ref={(node) => void (groups.current.action = node)}
           >
             {advice.map((entry) => (
